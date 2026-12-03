@@ -1,0 +1,85 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>NomadModManager</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net472</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Lang.app.de.json" />
+    <None Remove="Lang.app.es.json" />
+    <None Remove="Lang.app.fr.json" />
+    <None Remove="Lang.app.it.json" />
+    <None Remove="Lang.app.ja.json" />
+    <None Remove="Lang.app.ko.json" />
+    <None Remove="Lang.app.pl.json" />
+    <None Remove="Lang.app.pt.json" />
+    <None Remove="Lang.app.ru.json" />
+    <None Remove="Lang.app.tr.json" />
+    <None Remove="Lang.app.zh.json" />
+    <None Remove="Lang.menu.de.json" />
+    <None Remove="Lang.menu.es.json" />
+    <None Remove="Lang.menu.fr.json" />
+    <None Remove="Lang.menu.it.json" />
+    <None Remove="Lang.menu.ja.json" />
+    <None Remove="Lang.menu.ko.json" />
+    <None Remove="Lang.menu.pl.json" />
+    <None Remove="Lang.menu.pt.json" />
+    <None Remove="Lang.menu.ru.json" />
+    <None Remove="Lang.menu.tr.json" />
+    <None Remove="Lang.menu.zh.json" />
+    <None Remove="community-icon.png" />
+    <EmbeddedResource Include="Lang.app.de.json" LogicalName="Lang.app.de.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.es.json" LogicalName="Lang.app.es.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.fr.json" LogicalName="Lang.app.fr.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.it.json" LogicalName="Lang.app.it.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.ja.json" LogicalName="Lang.app.ja.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.ko.json" LogicalName="Lang.app.ko.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.pl.json" LogicalName="Lang.app.pl.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.pt.json" LogicalName="Lang.app.pt.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.ru.json" LogicalName="Lang.app.ru.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.tr.json" LogicalName="Lang.app.tr.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.app.zh.json" LogicalName="Lang.app.zh.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.de.json" LogicalName="Lang.menu.de.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.es.json" LogicalName="Lang.menu.es.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.fr.json" LogicalName="Lang.menu.fr.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.it.json" LogicalName="Lang.menu.it.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.ja.json" LogicalName="Lang.menu.ja.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.ko.json" LogicalName="Lang.menu.ko.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.pl.json" LogicalName="Lang.menu.pl.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.pt.json" LogicalName="Lang.menu.pt.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.ru.json" LogicalName="Lang.menu.ru.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.tr.json" LogicalName="Lang.menu.tr.json" WithCulture="false" />
+    <EmbeddedResource Include="Lang.menu.zh.json" LogicalName="Lang.menu.zh.json" WithCulture="false" />
+    <EmbeddedResource Include="community-icon.png" LogicalName="community-icon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="UnityEngine.CoreModule" />
+    <Reference Include="UnityEngine" />
+    <Reference Include="Newtonsoft.Json" />
+    <Reference Include="UnityEngine.UnityWebRequestModule" />
+    <Reference Include="BepInEx" />
+    <Reference Include="Mono.Cecil" />
+    <Reference Include="UnityEngine.UIModule" />
+    <Reference Include="Unity.TextMeshPro" />
+    <Reference Include="UnityEngine.UI" />
+    <Reference Include="0Harmony" />
+    <Reference Include="Unity.Localization" />
+    <Reference Include="UnityEngine.IMGUIModule" />
+    <Reference Include="EvilCore.Networking" />
+    <Reference Include="com.Epic.OnlineServices" />
+    <Reference Include="EvilCore.UI" />
+    <Reference Include="Unity.InputSystem" />
+    <Reference Include="UnityEngine.TextRenderingModule" />
+    <Reference Include="EvilCore" />
+    <Reference Include="NomadModManager.SharpCompress" />
+    <Reference Include="UnityEngine.ImageConversionModule" />
+    <Reference Include="Assembly-CSharp" />
+  </ItemGroup>
+</Project>

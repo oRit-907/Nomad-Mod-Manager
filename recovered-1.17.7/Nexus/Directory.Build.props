@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <AssemblySearchPaths>{TargetFrameworkDirectory};/mnt/user-data/uploads/Nomad Drive/Nomad Drive_Data/Managed;/mnt/user-data/uploads/Nomad Drive/BepInEx/core;/home/claude/work/mmperf/nxzip/BepInEx/plugins/NomadModManager;{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
+  </PropertyGroup>
+</Project>
