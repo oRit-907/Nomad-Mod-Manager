@@ -2303,7 +2303,7 @@ namespace NomadModManager
         private int Stepper(ref float x, float y, string label, string value)
         {
             var lw = CS(_small, Lang.C(label)).x + 12 * _s;
-            Lbl(new Rect(x, y, lw, 40 * _s), label, new GUIStyle(Tint(_small, CText)) { alignment = TextAnchor.MiddleLeft });
+            Lbl(new Rect(x, y, lw, 40 * _s), label, Tint(_small, CText));
             x += lw;
             var d = 0;
             if (Btn(new Rect(x, y + 2 * _s, 36 * _s, 36 * _s), "-", false)) d = -1;
@@ -2594,7 +2594,7 @@ namespace NomadModManager
             var box = new Rect(r.xMax - 50 * _s, r.y + 3 * _s, 50 * _s, 26 * _s);
             Fill(box, on ? CAccent : CLine, 13 * _s);
             Fill(new Rect(on ? box.xMax - 23 * _s : box.x + 3 * _s, box.y + 3 * _s, 20 * _s, 20 * _s), on ? CInk : CText, 10 * _s);
-            var style = new GUIStyle(Tint(_small, CText)) { alignment = TextAnchor.MiddleRight };
+            var style = Right(_small, CText);
             Lbl(new Rect(r.x, r.y, r.width - 62 * _s, r.height), text, style);
             return Hit(r);
         }
@@ -2719,6 +2719,7 @@ namespace NomadModManager
         {
             if (Mathf.Approximately(_styleScale, _s) && _body != null) return;
             _styleScale = _s;
+            TintMemo.Clear(); CenterMemo.Clear(); RightMemo.Clear(); SizeStyleMemo.Clear(); HeightMemo.Clear(); SizeMemo.Clear();
             if (_font == null) _font = GameFont();
             GUIStyle S(int size, FontStyle fs, Color c)
             {
@@ -2808,9 +2809,49 @@ namespace NomadModManager
         }
 
         private static Color Hex(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
-        private static GUIStyle Tint(GUIStyle s, Color c) { var n = new GUIStyle(s); n.normal.textColor = c; return n; }
-        private static GUIStyle Center(GUIStyle s, Color c) { var n = Tint(s, c); n.alignment = TextAnchor.MiddleCenter; return n; }
-        private GUIStyle Size(GUIStyle s, int size) { var n = new GUIStyle(s) { fontSize = Mathf.RoundToInt(size * _s) }; return n; }
+        // 1.18.0: a tinted, centred or resized style is made once and kept. These were made new on every call, many
+        // times a frame (each GUIStyle is a native object the game has to clean up), and as each was a new object the
+        // text-size memos keyed by style never hit. Styles() empties the memos when it remakes the base styles.
+        private static readonly Dictionary<(GUIStyle, Color), GUIStyle> TintMemo = new Dictionary<(GUIStyle, Color), GUIStyle>();
+        private static readonly Dictionary<(GUIStyle, Color), GUIStyle> CenterMemo = new Dictionary<(GUIStyle, Color), GUIStyle>();
+        private static readonly Dictionary<(GUIStyle, int), GUIStyle> SizeStyleMemo = new Dictionary<(GUIStyle, int), GUIStyle>();
+
+        private static GUIStyle Tint(GUIStyle s, Color c)
+        {
+            if (TintMemo.TryGetValue((s, c), out var n)) return n;
+            if (TintMemo.Count > 4000) TintMemo.Clear();
+            n = new GUIStyle(s);
+            n.normal.textColor = c;
+            return TintMemo[(s, c)] = n;
+        }
+
+        private static GUIStyle Center(GUIStyle s, Color c)
+        {
+            if (CenterMemo.TryGetValue((s, c), out var n)) return n;
+            if (CenterMemo.Count > 2000) CenterMemo.Clear();
+            n = new GUIStyle(s) { alignment = TextAnchor.MiddleCenter };
+            n.normal.textColor = c;
+            return CenterMemo[(s, c)] = n;
+        }
+
+        private static readonly Dictionary<(GUIStyle, Color), GUIStyle> RightMemo = new Dictionary<(GUIStyle, Color), GUIStyle>();
+
+        private static GUIStyle Right(GUIStyle s, Color c)
+        {
+            if (RightMemo.TryGetValue((s, c), out var n)) return n;
+            if (RightMemo.Count > 2000) RightMemo.Clear();
+            n = new GUIStyle(s) { alignment = TextAnchor.MiddleRight };
+            n.normal.textColor = c;
+            return RightMemo[(s, c)] = n;
+        }
+
+        private GUIStyle Size(GUIStyle s, int size)
+        {
+            var px = Mathf.RoundToInt(size * _s);
+            if (SizeStyleMemo.TryGetValue((s, px), out var n)) return n;
+            if (SizeStyleMemo.Count > 500) SizeStyleMemo.Clear();
+            return SizeStyleMemo[(s, px)] = new GUIStyle(s) { fontSize = px };
+        }
         private static Color Alpha(Color c, float a) { c.a = a; return c; }
         private static Color Lighten(Color c, float d) => new Color(Mathf.Min(1, c.r + d), Mathf.Min(1, c.g + d), Mathf.Min(1, c.b + d), c.a);
         private static Rect Grow(Rect r, float d) => new Rect(r.x - d, r.y - d, r.width + 2 * d, r.height + 2 * d);

@@ -24,7 +24,6 @@ namespace NomadModManager
         private int _minLastDone, _minLastTotal;
         private float _minFinishedAt;
         private bool _minFinished;
-        private GUIStyle _minRight;
 
         /// <summary>The browser is open and not minimized.</summary>
         private bool BrowserShown => _browserOpen && !_browserMin;
@@ -113,7 +112,6 @@ namespace NomadModManager
             // While playing, the card shows only while something is happening (and a little after).
             if (!IsOpen && _browserOpen && !prompt && Time.unscaledTime > _minBusyUntil) return;
             if (_small == null || _smallBold == null) Styles();
-            if (_minRight == null || _minRight.fontSize != _small.fontSize) _minRight = new GUIStyle(_small) { alignment = TextAnchor.MiddleRight };
 
             float w = 480 * _s, h = (canClick ? 158 : 112) * _s;
             var c = new Rect(Screen.width - w - 24 * _s, Screen.height - h - 24 * _s, w, h);
@@ -130,7 +128,7 @@ namespace NomadModManager
             const string title = "Nexus browser";
 #endif
             Lbl(new Rect(x, y, iw, 24 * _s), title + (_minFinished ? " · done" : " · minimized"), Tint(_smallBold, CAccent));
-            Lbl(new Rect(x, y, iw, 24 * _s), count, Tint(_minRight, CMuted));
+            Lbl(new Rect(x, y, iw, 24 * _s), count, Right(_small, CMuted));
             y += 28 * _s;
             Lbl(new Rect(x, y, iw, 42 * _s), status ?? "", Tint(_wrapSmall, good ? CText : CWarn));
             y += 46 * _s;

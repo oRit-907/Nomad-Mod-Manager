@@ -15,8 +15,8 @@ namespace NomadModManager
         {
             if (_rightSmall != null && Mathf.Approximately(_rightStyleScale, _s)) return;
             _rightStyleScale = _s;
-            _rightSmall = new GUIStyle(Tint(_small, CText)) { alignment = TextAnchor.MiddleRight };
-            _rightBold = new GUIStyle(Tint(_smallBold, CMuted)) { alignment = TextAnchor.MiddleRight };
+            _rightSmall = Right(_small, CText);
+            _rightBold = Right(_smallBold, CMuted);
         }
 
         private void OpenAuthor(bool force)

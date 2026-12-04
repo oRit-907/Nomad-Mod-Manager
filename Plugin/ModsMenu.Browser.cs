@@ -232,7 +232,7 @@ namespace NomadModManager
             else Lbl(info, _browserStatus, Tint(_smallBold, _browserStatusGood ? CText : CWarn));
             if (_padCursorOn)
                 Lbl(new Rect(info.x, info.y, info.width, info.height), "A click   B back   X type   Y copy / paste   Start Enter   R stick scroll   ",
-                    Tint(new GUIStyle(_small) { alignment = TextAnchor.MiddleRight }, CMuted));
+                    Right(_small, CMuted));
 
             var page = new Rect(r.x, info.yMax + 8 * _s, r.width, r.yMax - info.yMax - 8 * _s);
             _browserRect = page;
