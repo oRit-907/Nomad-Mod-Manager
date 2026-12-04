@@ -1050,7 +1050,7 @@ namespace NomadModManager
             var wrapW = rw - 30 * _s;
             var desc = d.Description.Length > 0 ? d.Description : (m.Summary.Length > 0 ? m.Summary : "No description.");
             var descH = CH(_wrap, Lang.C(desc), wrapW);
-            var files = d.Files.Where(f => f.IsCurrent).Concat(d.Files.Where(f => !f.IsCurrent).Take(6)).ToList();
+            var files = d.Files.Where(f => f.IsCurrent).Concat(d.Files.Where(f => !f.IsCurrent).Take(0)).ToList();
             var fileH = new List<float>();
             foreach (var f in files)
             {
