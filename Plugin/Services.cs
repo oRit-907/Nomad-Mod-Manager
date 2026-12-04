@@ -120,17 +120,20 @@ namespace NomadModManager
         }
 
         /// <summary>Latest version and author of several mods in one request.</summary>
+        /// <remarks>40 mods a request; more go in further requests (1.17.6: before, mods past the first 40 were never checked).</remarks>
         public static IEnumerator Lookup(IEnumerable<int> ids, Action<List<NexusMod>> done)
         {
-            var list = ids.Distinct().Take(40).ToList();
-            if (list.Count == 0) { done(new List<NexusMod>()); yield break; }
-            var sb = new StringBuilder("query {");
-            foreach (var id in list) sb.Append($" m{id}: mod(modId: {id}, gameId: {GameId}) {{ {Fields} }}");
-            sb.Append(" }");
-            JToken data = null;
-            yield return Query(sb.ToString(), null, d => data = d, e => ModManagerPlugin.Log.LogWarning("Update check failed: " + e));
+            var all = ids.Distinct().ToList();
             var result = new List<NexusMod>();
-            if (data is JObject o) foreach (var p in o.Properties()) if (p.Value is JObject) result.Add(Parse(p.Value));
+            for (var start = 0; start < all.Count; start += 40)
+            {
+                var sb = new StringBuilder("query {");
+                foreach (var id in all.Skip(start).Take(40)) sb.Append($" m{id}: mod(modId: {id}, gameId: {GameId}) {{ {Fields} }}");
+                sb.Append(" }");
+                JToken data = null;
+                yield return Query(sb.ToString(), null, d => data = d, e => ModManagerPlugin.Log.LogWarning("Update check failed: " + e));
+                if (data is JObject o) foreach (var p in o.Properties()) if (p.Value is JObject) result.Add(Parse(p.Value));
+            }
             done(result);
         }
 

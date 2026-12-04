@@ -125,7 +125,8 @@ namespace NomadModManager
             if (Edition.Nexus) { fail("The website isn't part of the Nexus edition of the Mods menu."); yield break; }
             for (var attempt = 0; attempt < 2; attempt++)
             {
-                using (var req = UnityWebRequest.Get(Site + "index.php?p=api&" + query))
+                // (&_= keeps a cache between here and the website from answering with an old copy: 1.17.6)
+                using (var req = UnityWebRequest.Get(Site + "index.php?p=api&" + query + "&_=" + DateTime.UtcNow.Ticks))
                 {
                     req.timeout = 20;
                     SiteAccount.Sign(req); // lets the site say whether this player endorsed the mod
@@ -612,6 +613,7 @@ namespace NomadModManager
                 }
 
             files = now.ToList();
+            OldCopies.AfterInstall(files, modName);   // the old version mustn't start too, wherever it sits (1.17.6)
             return staged;
         }
 

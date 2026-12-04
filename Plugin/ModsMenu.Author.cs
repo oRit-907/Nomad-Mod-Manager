@@ -7,6 +7,18 @@ namespace NomadModManager
     /// <summary>The My mods page (1.17.0): an author's dashboard with their mods' downloads and endorsements on both sites.</summary>
     internal sealed partial class ModsMenu
     {
+        // Right-aligned small text for the number columns (since 1.17.0; was shared with the Performance page).
+        private GUIStyle _rightSmall, _rightBold;
+        private float _rightStyleScale;
+
+        private void RightStyles()
+        {
+            if (_rightSmall != null && Mathf.Approximately(_rightStyleScale, _s)) return;
+            _rightStyleScale = _s;
+            _rightSmall = new GUIStyle(Tint(_small, CText)) { alignment = TextAnchor.MiddleRight };
+            _rightBold = new GUIStyle(Tint(_smallBold, CMuted)) { alignment = TextAnchor.MiddleRight };
+        }
+
         private void OpenAuthor(bool force)
         {
             if (!AuthorStats.Loading) _host.StartCoroutine(AuthorStats.Load(force));
@@ -16,7 +28,7 @@ namespace NomadModManager
 
         private void DrawAuthor(Rect r)
         {
-            PerfStyles();
+            RightStyles();
             var names = AuthorStats.Names();
             Lbl(new Rect(r.x, r.y, r.width, 36 * _s), "My mods", _h2);
             if (names.Count > 0)
@@ -122,9 +134,9 @@ namespace NomadModManager
 
         private void Stat(Rect r, string label, string value, string under, Color? color = null)
         {
-            Lbl(new Rect(r.x, r.y + 6 * _s, r.width - 12 * _s, 20 * _s), label, _perfRightBold);
-            Lbl(new Rect(r.x, r.y + 26 * _s, r.width - 12 * _s, 26 * _s), value, Tint(_perfRight, color ?? CText));
-            if (under.Length > 0) Lbl(new Rect(r.x, r.y + 50 * _s, r.width - 12 * _s, 20 * _s), under, Tint(_perfRight, CMuted));
+            Lbl(new Rect(r.x, r.y + 6 * _s, r.width - 12 * _s, 20 * _s), label, _rightBold);
+            Lbl(new Rect(r.x, r.y + 26 * _s, r.width - 12 * _s, 26 * _s), value, Tint(_rightSmall, color ?? CText));
+            if (under.Length > 0) Lbl(new Rect(r.x, r.y + 50 * _s, r.width - 12 * _s, 20 * _s), under, Tint(_rightSmall, CMuted));
         }
     }
 }

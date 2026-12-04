@@ -34,10 +34,10 @@ namespace NomadModManager
         private static readonly Color CInk = Hex(0x1E2230);
 
         // TabSite = mods from the community website (installed right here); TabBrowse = Nexus Mods (installed through the app).
-        private const int TabInstalled = 0, TabBrowse = 1, TabChanges = 2, TabProfiles = 3, TabMultiplayer = 4, TabActivity = 5, TabSite = 6, TabPacks = 7, TabSettings = 8, TabAuthor = 9, TabPerformance = 10;
+        private const int TabInstalled = 0, TabBrowse = 1, TabChanges = 2, TabProfiles = 3, TabMultiplayer = 4, TabActivity = 5, TabSite = 6, TabPacks = 7, TabSettings = 8, TabAuthor = 9;   // (10 was Performance, removed in 1.17.6)
         private static readonly int[] TabOrder = Edition.Nexus
-            ? new[] { TabBrowse, TabInstalled, TabAuthor, TabProfiles, TabMultiplayer, TabChanges, TabActivity, TabPerformance, TabSettings }   // Nexus edition: no website pages
-            : new[] { TabSite, TabPacks, TabBrowse, TabInstalled, TabAuthor, TabProfiles, TabMultiplayer, TabChanges, TabActivity, TabPerformance, TabSettings };
+            ? new[] { TabBrowse, TabInstalled, TabAuthor, TabProfiles, TabMultiplayer, TabChanges, TabActivity, TabSettings }   // Nexus edition: no website pages
+            : new[] { TabSite, TabPacks, TabBrowse, TabInstalled, TabAuthor, TabProfiles, TabMultiplayer, TabChanges, TabActivity, TabSettings };
 
         /// <summary>Pages that only show for some players (1.17.0: My mods, for mod authors).</summary>
         private static bool TabShown(int tab) => Array.IndexOf(TabOrder, tab) >= 0 && (tab != TabAuthor || AuthorStats.Visible);
@@ -204,7 +204,7 @@ namespace NomadModManager
                 _hiddenAlpha = _hidden.alpha;
                 _hidden.alpha = 0f;
             }
-            if (!_checkedUpdates) CheckUpdates();
+            if (!CheckedUpdates) CheckUpdates();
             if (!_siteSearched && !Edition.Nexus) RunSiteSearch(false);
             if (!_searchedOnce) RunSearch(false); // also used to find the Nexus page (and author) of mods added by hand
         }
@@ -381,7 +381,9 @@ namespace NomadModManager
             else if (!char.IsControl(ch) && text.Length < max) text += ch;
         }
 
-        public bool CheckedUpdates => _checkedUpdates;
+        /// <summary>Checked in the last 15 minutes (1.17.6: before, once a session, so a game left at the menu never saw new updates).</summary>
+        public bool CheckedUpdates => _checkedUpdates && Time.realtimeSinceStartup - _checkedAt < 900f;
+        private float _checkedAt;
 
         private int _checksLeft;
         private int _checkRound;
@@ -394,6 +396,7 @@ namespace NomadModManager
         public void CheckUpdates()
         {
             _checkedUpdates = true;
+            _checkedAt = Time.realtimeSinceStartup;
             _cat.RefreshNow();
             if (SiteAccount.Has) _host.StartCoroutine(Community.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow()));
             var round = ++_checkRound;
@@ -589,7 +592,6 @@ namespace NomadModManager
                 case TabMultiplayer: DrawMultiplayer(inner); break;
                 case TabActivity: DrawActivity(inner); break;
                 case TabAuthor: DrawAuthor(inner); break;
-                case TabPerformance: DrawPerformance(inner); break;
                 default: DrawChanges(inner); break;
             }
         }
@@ -621,7 +623,6 @@ namespace NomadModManager
                 (TabMultiplayer, LobbyMods.Players.Any(p => p.Diff != null && !p.Diff.CanPlay) ? "Multiplayer (!)" : "Multiplayer"),
                 (TabChanges, restart + reload + held > 0 ? $"Changes ({restart + reload + held})" : "Changes"),
                 (TabActivity, "Activity"),
-                (TabPerformance, PerfMonitor.Running ? "Performance (on)" : "Performance"),
                 (TabSettings, "Settings")
             };
             // The pages and Back always fit above the status box: closer together on short screens.
@@ -2639,6 +2640,9 @@ namespace NomadModManager
         // used; that happened in the frame the menu opened (the stutter log showed 370 ms on the click, and more each
         // time a new size of text first appeared).
         private int _warmStep;
+
+        /// <summary>Drawn even with the menu closed: messages, or the warm-up that's still going.</summary>
+        internal bool DrawsWhileClosed => _toasts.Count > 0 || _warmStep >= 0;
         private float _warmScale = -1f;
         private GUIContent _warmContent;
         private static string _warmChars;

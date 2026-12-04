@@ -11,7 +11,7 @@ namespace NomadModManager
     /// "Is the browser showing" (drawing, input, Back, closing the menu) is <see cref="BrowserShown"/>: a minimized
     /// browser counts as closed for the screen and stays open for everything else.
     /// </summary>
-    internal partial class ModsMenu
+    internal sealed partial class ModsMenu
     {
         private bool _browserMin;
         private string _minDlName = "";

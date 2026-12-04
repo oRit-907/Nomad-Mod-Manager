@@ -77,6 +77,7 @@ namespace NomadModManager
             Log = Logger;
             // 1.13.1: the menu draws with GUI (never GUILayout), so Unity's extra layout pass every frame is skipped.
             useGUILayout = false;
+            OldCopies.SweepInBackground();   // a plugin found twice keeps its newest copy (1.17.6)
             UseSettingsFile("ModManager", "ModManager", Guid);
             AutoStart = Config.Bind("General", "StartNewModsAutomatically", true,
                 "Start newly installed mods right away when they can run without a restart (only at the main menu).");
@@ -94,6 +95,12 @@ namespace NomadModManager
             Catalog.AutoStart = AutoStart.Value;
             Menu = new ModsMenu(this, Catalog);
             Catalog.Toast += Menu.Toast;
+            // 1.17.6: the GUI runs on its own object, switched on only while something is drawn (see GuiNeeded).
+            // Unity calls OnGUI at least twice a frame for every enabled script that has one, even if it draws nothing.
+            var gui = new GameObject("NomadModManager.Gui") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(gui);
+            _gui = gui.AddComponent<MenuGui>();
+            _gui.useGUILayout = false;
 
             var harmony = new Harmony(Guid);
             try { harmony.PatchAll(typeof(MainMenuStartPatch)); }
@@ -127,13 +134,11 @@ namespace NomadModManager
             BackupsMaxMb = Config.Bind("Backups", "MostSpaceMB", 500,
                 new BepInEx.Configuration.ConfigDescription("The most room the automatic save backups may take together, in MB (0 = no limit). When they take more, the oldest are removed; the newest one always stays. Backups you made yourself don't count and are never removed.", new BepInEx.Configuration.AcceptableValueRange<int>(0, 100000)));
             SaveBackups.TidyAtStart();
-            // 1.17.0: the My mods page, the Performance page and Discord.
+            // 1.17.0: the My mods page and Discord.
             HiddenAuthors = Config.Bind("Browse", "HiddenAuthors", "",
                 "Authors whose mods are never shown in Browse mods (a comma between names, any capitals). Some are hidden already.");
             AuthorNames = Config.Bind("Author", "MyNames", "",
                 "Your author names on the website and on Nexus Mods, for the My mods page (a comma between names, any capitals). Empty: your website account's name.");
-            PerfMaxMinutes = Config.Bind("Performance", "MostMinutes", 15,
-                new BepInEx.Configuration.ConfigDescription("Measuring mod performance stops by itself after this many minutes (0 = only when you press Stop).", new BepInEx.Configuration.AcceptableValueRange<int>(0, 240)));
             DiscordOn = Config.Bind("Discord", "ShowOnDiscord", true,
                 "Show that you're playing Nomad Drive on your Discord profile (Rich Presence), while the Discord app is running on this PC.");
             DiscordShowMods = Config.Bind("Discord", "ShowModCount", true, "Show how many mods you play with (\"Playing with 11 mods\").");
@@ -175,7 +180,6 @@ namespace NomadModManager
 
         internal ConfigEntry<bool> EndOnQuit;
         internal ConfigEntry<string> AuthorNames, DiscordAppId, DiscordImage, HiddenAuthors;
-        internal ConfigEntry<int> PerfMaxMinutes;
         internal ConfigEntry<bool> DiscordOn, DiscordShowMods, DiscordShowGame, DiscordButtons;
         internal ConfigEntry<bool> BackupsOn;
         internal ConfigEntry<int> BackupsKept, BackupsMaxMb;
@@ -298,6 +302,8 @@ namespace NomadModManager
             // Opened from the main menu and the game has moved on (a save is loading), or the pause menu closed: close.
             if (Menu.IsOpen && Menu.OpenedFromMainMenu && !AtMainMenu) Menu.Close();
             if (Menu.IsOpen && Menu.OpenedFromPause && (PauseMenu == null || !PauseMenu.isActiveAndEnabled)) Menu.Close();
+            var guiOn = GuiNeeded();
+            if (_gui != null && _gui.enabled != guiOn) _gui.enabled = guiOn;
             try { LobbyMods.Tick(Catalog); } catch { }
             try { NetGuard.Tick(); } catch { }
             try { JoinDoctor.Tick(); } catch { }
@@ -310,20 +316,30 @@ namespace NomadModManager
         }
 
         private bool _discordWarned;
-        private GUIStyle _measuring;
+        private MenuGui _gui;
 
-        private void OnGUI()
+        /// <summary>Something of the menu is on screen: the menu, its messages or warm-up, the minimized browser card,
+        /// the Mods buttons (main and pause menus) or the lobby list's filter bar.</summary>
+        private bool GuiNeeded()
         {
-            // While mod performance is being measured with the menu closed, a small note says so.
-            if (PerfMonitor.Running && !Menu.IsOpen && Event.current.type == EventType.Repaint)
-            {
-                if (_measuring == null) _measuring = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperRight, fontSize = Mathf.RoundToInt(14 * Mathf.Max(0.7f, Screen.height / 1080f)) };
-                _measuring.normal.textColor = new Color(1f, 0.76f, 0.43f, 0.85f);
-                GUI.Label(new Rect(Screen.width - 420, 8, 410, 30), "● Measuring mod performance (Mods › Performance)", _measuring);
-            }
+            if (Menu == null) return true;
+            if (Menu.IsOpen || Menu.DrawsWhileClosed || Menu.MinimizedCardUp || AtMainMenu) return true;
+            if (PauseMenu != null && PauseMenu.isActiveAndEnabled) return true;
+            return LobbyFilter.Panel != null && LobbyFilter.Panel.isActiveAndEnabled;
+        }
+
+        /// <summary>Draws the menu. Called by <see cref="MenuGui"/>, which only runs while something is on screen.</summary>
+        internal void DrawGui()
+        {
             try { Menu.Draw(); }
             catch (Exception e) { Logger.LogWarning("Mods menu draw: " + e.Message); }
         }
+    }
+
+    /// <summary>Calls the menu's drawing; enabled only while something is on screen.</summary>
+    internal sealed class MenuGui : MonoBehaviour
+    {
+        private void OnGUI() => ModManagerPlugin.I?.DrawGui();
     }
 
     [HarmonyPatch(typeof(MainMenuPanel), "Start")]

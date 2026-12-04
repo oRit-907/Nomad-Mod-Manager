@@ -167,7 +167,14 @@ namespace NomadModManager
         public void ForgetVerdicts() => _verdicts.Clear();
         public bool IsSiteInstalled(int siteId) => Mods.Any(m => m.SiteId == siteId && m.State != ModState.WillRemove);
         public ModEntry SiteEntry(int siteId) => Mods.FirstOrDefault(m => m.SiteId == siteId && m.State != ModState.WillRemove);
-        public void SetSiteInfo(SiteMod m) { if (m != null && m.Id > 0) { _site[m.Id] = m; _dllOwners = null; } }
+        /// <remarks>An older answer (a cached page, a slower request) never replaces a newer version already known (1.17.6).</remarks>
+        public void SetSiteInfo(SiteMod m)
+        {
+            if (m == null || m.Id <= 0) return;
+            if (_site.TryGetValue(m.Id, out var old) && ModVersion.IsNewer(old.Version, m.Version)) { m.Version = old.Version; m.VersionId = old.VersionId; }
+            _site[m.Id] = m;
+            _dllOwners = null;
+        }
         public bool IsInstalled(int nexusId) => Mods.Any(m => m.NexusId == nexusId && m.State != ModState.WillRemove);
 
         public const string UnknownAuthor = "Unknown author";
@@ -193,7 +200,9 @@ namespace NomadModManager
 
         public void SetNexusInfo(int id, string version, string author, string name, string summary = null)
         {
-            var keep = summary ?? (_nexus.TryGetValue(id, out var old) ? old.Summary : "");
+            var known = _nexus.TryGetValue(id, out var old);
+            var keep = summary ?? (known ? old.Summary : "");
+            if (known && ModVersion.IsNewer(old.Version, version ?? "")) version = old.Version;   // never back to an older version (1.17.6)
             _nexus[id] = (version ?? "", author ?? "", name ?? "", keep ?? "");
         }
 
