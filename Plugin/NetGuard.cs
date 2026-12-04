@@ -198,7 +198,7 @@ namespace NomadModManager
                 if (_serverActive != null && (bool)_serverActive.GetValue(null, null)) return true;
                 var t = __originalMethod.GetGenericArguments()[0];
                 var mod = ModFor(t.Assembly);
-                if (HostHas(mod)) return true;
+                if (HostHasOrSelf(mod)) return true;
                 var name = mod?.Name ?? t.Assembly.GetName().Name;
                 Held.Add(name);
                 if (Told.Add(name))
@@ -220,7 +220,7 @@ namespace NomadModManager
                 var asm = __instance.GetType().Assembly;
                 if (!IsMod(asm)) return true;   // the game's own objects
                 var mod = ModFor(asm);
-                if (HostHas(mod)) return true;
+                if (HostHasOrSelf(mod)) return true;
                 var name = mod?.Name ?? asm.GetName().Name;
                 Held.Add(name);
                 if (Told.Add(name + "|cmd"))
@@ -239,6 +239,56 @@ namespace NomadModManager
             if (live > 0) name = name.Substring(0, live);   // a mod started without a restart is renamed Name_liveN
             return cat.Mods.FirstOrDefault(m => m.Dlls.Any(d => string.Equals(Path.GetFileNameWithoutExtension(d), name, StringComparison.OrdinalIgnoreCase)));
         }
+
+        // ------------------------------------------------------------------
+        // Mods that check for the host themselves (since 1.17.4). A mod that talks to the host through the game's own
+        // paint-sync messages (RestorationNetworkSync) says hello and only sends once the host's copy answers, so it
+        // can't get anyone kicked and works whether or not the host has the Mods menu. Safe join and kick protection
+        // leave those mods alone instead of going by the host's list.
+
+        private static HashSet<Assembly> _selfChecking;
+        private static float _selfAt;
+        private static bool _selfLogged;
+
+        private static void FindSelfChecking()
+        {
+            var now = Time.realtimeSinceStartup;
+            if (_selfChecking != null && now - _selfAt < 10f && now >= _selfAt) return;
+            _selfAt = now;
+            var found = new HashSet<Assembly>();
+            try
+            {
+                foreach (var m in typeof(NomadDrive.Features.Restoration.RestorationNetworkSync).GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (m.Name.IndexOf("ReceiveTexture", StringComparison.Ordinal) < 0 && m.Name.IndexOf("SyncTexture", StringComparison.Ordinal) < 0) continue;
+                    var p = Harmony.GetPatchInfo(m);
+                    if (p == null) continue;
+                    foreach (var x in p.Prefixes.Concat(p.Postfixes))
+                        if (x.PatchMethod?.DeclaringType != null) found.Add(x.PatchMethod.DeclaringType.Assembly);
+                }
+            }
+            catch { }
+            _selfChecking = found;
+            if (!_selfLogged && found.Count > 0)
+            {
+                _selfLogged = true;
+                var names = found.Select(a => ModFor(a)?.Name ?? a.GetName().Name).Distinct().OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+                ModManagerPlugin.Log?.LogInfo("Mods that check for the host themselves (never paused when you join): " + string.Join(", ", names) + ".");
+            }
+        }
+
+        internal static bool SelfChecking(ModEntry m)
+        {
+            if (m == null) return false;
+            FindSelfChecking();
+            return _selfChecking.Any(a => { try { return ModFor(a) == m; } catch { return false; } });
+        }
+
+        /// <summary>Safe join pauses a mod only if it touches multiplayer and doesn't check for the host itself.</summary>
+        internal static bool Pausable(ModEntry m) => NetCheck.AffectsCached(m) && !SelfChecking(m);
+
+        /// <summary>Kick protection lets a mod's own messages through if the host has it, or if it checks for the host itself.</summary>
+        internal static bool HostHasOrSelf(ModEntry m) => HostHas(m) || SelfChecking(m);
 
         /// <summary>The host shared their mod list (they have the Mods menu) and it has this mod.</summary>
         internal static bool HostHas(ModEntry mod)

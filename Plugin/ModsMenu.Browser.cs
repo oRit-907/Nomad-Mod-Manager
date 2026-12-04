@@ -57,6 +57,7 @@ namespace NomadModManager
 
         private void BrowseNexus(List<(int ModId, int FileId)> items, string what)
         {
+            Unminimize();
             // The Nexus page of the Mods menu has the Nexus edition: this (website) edition updates from the website instead.
             if (items.Any(i => i.ModId == Nexus.DownloaderModId)) Toast(EditionNote, true);
             items = items.Where(i => i.ModId > 0 && i.ModId != Nexus.DownloaderModId).GroupBy(i => i.ModId).Select(g => g.First()).ToList();
@@ -77,6 +78,7 @@ namespace NomadModManager
         /// <summary>Nexus's Nomad Drive mods in the menu's browser, to look around (a file downloaded there is installed too).</summary>
         private void OpenNexusHere()
         {
+            Unminimize();
             _browserCloseTicket++;
             _browserQueue.Clear(); _browserNow = (0, 0); _browserDone = 0; _browserTotal = 0;
             _browserOpen = true; _browserError = ""; _browserOpenedAt = Time.unscaledTime; ResetBrowserOverlays();
@@ -196,7 +198,7 @@ namespace NomadModManager
 
         // ------------------------------------------------------------------ drawing
 
-        private void DrawBrowser(Rect r)
+        private void DrawBrowserBody(Rect r)
         {
             // Events from the browser: page state, downloads.
             foreach (var e in InGameBrowser.Pump()) BrowserEvent(e);
@@ -374,6 +376,7 @@ namespace NomadModManager
 
         private void BrowserEvent(string e)
         {
+            MinimizedFollow(e);
             if (e.StartsWith("dl-start ")) { _browserCloseTicket++; _browserPrompt = false; _browserStatus = "Downloading " + e.Substring(9) + "…"; _browserStatusGood = true; }
             else if (e.StartsWith("dl-progress "))
             {

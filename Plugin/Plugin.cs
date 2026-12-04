@@ -246,11 +246,13 @@ namespace NomadModManager
                 {
                     Catalog.AutoStart = AutoStart.Value;
                     Catalog.AtMainMenu = () => AtMainMenu;
-                    Catalog.Refresh();
-                    // New mods start only at the main menu: nothing of the world exists yet, so they set up like at launch.
-                    // Mods that support live on/off start any time, and their downloaded updates swap in while you play.
-                    if (AtMainMenu) Catalog.StartNewMods(); else Catalog.StartNewMods(liveOnly: true);
-                    Catalog.ApplyWaiting();
+                    if (ScanGate.Refresh(Catalog, AtMainMenu, Menu.IsOpen))
+                    {
+                        // New mods start only at the main menu: nothing of the world exists yet, so they set up like at launch.
+                        // Mods that support live on/off start any time, and their downloaded updates swap in while you play.
+                        if (AtMainMenu) Catalog.StartNewMods(); else Catalog.StartNewMods(liveOnly: true);
+                        Catalog.ApplyWaiting();
+                    }
                     // The update count on the Mods buttons: check Nexus once, quietly, when the main menu is up.
                     if (AtMainMenu && !Menu.CheckedUpdates && Time.realtimeSinceStartup > 8f) Menu.CheckUpdates();
                     MenuButton.UpdateBadge(Catalog);
@@ -302,6 +304,7 @@ namespace NomadModManager
             try { SafeJoin.Tick(); } catch { }
             try { Lang.Update(Language.Value); } catch { }
             try { DiscordPresence.Tick(Catalog); } catch (Exception e) { if (!_discordWarned) { _discordWarned = true; Logger.LogWarning("Discord: " + e.Message); } }
+            try { Menu.MinimizedTick(); } catch (Exception e) { Logger.LogWarning("Minimized browser: " + e.Message); }
             try { Menu.Tick(_openKey, OpenWithController.Value); }
             catch (Exception e) { Logger.LogWarning("Mods menu input: " + e.Message); }
         }

@@ -21,6 +21,7 @@
     <Reference Include="Newtonsoft.Json" HintPath="$(Lib)Newtonsoft.Json.dll" Private="false" />
     <!-- .7z / .rar unpacking: SharpCompress 0.24.0 (MIT), renamed and patched by tools/scpatch, shipped next to the menu. -->
     <Reference Include="NomadModManager.SharpCompress" HintPath="$(Lib)NomadModManager.SharpCompress.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(Lib)Assembly-CSharp.dll" Private="false" />
     <Reference Include="EvilCore.UI" HintPath="$(Lib)EvilCore.UI.dll" Private="false" />
     <Reference Include="EvilCore" HintPath="$(Lib)EvilCore.dll" Private="false" />
     <Reference Include="EvilCore.Networking" HintPath="$(Lib)EvilCore.Networking.dll" Private="false" />

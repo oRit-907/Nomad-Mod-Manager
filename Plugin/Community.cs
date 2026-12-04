@@ -28,6 +28,7 @@ namespace NomadModManager
         public long Updated;
         public string Thumb = "", Page = "";
         public string Card = "", Header = "";   // the author's square card picture and wide header banner ("" = none)
+        public string[] Dlls = new string[0];   // name keys of the plugin files in the mod's download (since 1.17.1)
 
         public static SiteMod Parse(JToken t) => new SiteMod
         {
@@ -46,6 +47,7 @@ namespace NomadModManager
             Card = (string)t["card"] ?? "",
             Header = (string)t["header"] ?? "",
             Page = (string)t["page"] ?? "",
+            Dlls = (t["dlls"] as JArray)?.Select(d => ModCatalog.NameKey((string)d)).ToArray() ?? new string[0],
         };
     }
 
@@ -264,13 +266,34 @@ namespace NomadModManager
         }
 
         /// <summary>The website mod that owns an entry in BepInEx\plugins (a folder or a single DLL), if any.</summary>
+        /// <summary>The installed website mod that owns a file or folder (it, a file inside it, or it switched off).</summary>
+        /// <remarks>Since 1.17.3 the installed files go into one lookup per list, instead of comparing every mod against
+        /// every file of every installed mod (tens of thousands of new strings a scan).</remarks>
         public static SiteInstall OwnerOf(List<SiteInstall> installed, string rel)
         {
-            rel = Pending.Norm(rel);
-            return installed.FirstOrDefault(m => m.Files.Any(f =>
-                f.Equals(rel, StringComparison.OrdinalIgnoreCase) || f.StartsWith(rel + "/", StringComparison.OrdinalIgnoreCase)
-                || f.Equals(rel + Pending.OffSuffix, StringComparison.OrdinalIgnoreCase)));
+            if (installed == null || rel == null) return null;
+            if (!ReferenceEquals(installed, _ownersOf) || _owners == null)
+            {
+                _owners = new Dictionary<string, SiteInstall>(StringComparer.OrdinalIgnoreCase);
+                void Own(string key, SiteInstall m) { if (!_owners.ContainsKey(key)) _owners[key] = m; }
+                foreach (var m in installed)
+                {
+                    if (m?.Files == null) continue;
+                    foreach (var f in m.Files)
+                    {
+                        if (string.IsNullOrEmpty(f)) continue;
+                        Own(f, m);
+                        if (f.EndsWith(Pending.OffSuffix, StringComparison.OrdinalIgnoreCase)) Own(f.Substring(0, f.Length - Pending.OffSuffix.Length), m);
+                        for (var k = f.IndexOf('/'); k > 0; k = f.IndexOf('/', k + 1)) Own(f.Substring(0, k), m);
+                    }
+                }
+                _ownersOf = installed;
+            }
+            return _owners.TryGetValue(Pending.Norm(rel), out var found) ? found : null;
         }
+
+        private static List<SiteInstall> _ownersOf;
+        private static Dictionary<string, SiteInstall> _owners;
 
         // ------------------------------------------------------------------
         // Installing

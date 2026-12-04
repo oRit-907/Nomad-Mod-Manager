@@ -142,14 +142,32 @@ namespace NomadModManager
         public IEnumerable<int> SiteIds => Mods.Where(m => m.SiteId > 0).Select(m => m.SiteId).Distinct();
         /// <summary>For finding the website's copies of mods installed from Nexus: their Nexus ids, and "name~author" keys.</summary>
         public IEnumerable<int> NexusOnlyIds => Mods.Where(m => m.SiteId == 0 && m.NexusId > 0 && !m.IsSelf).Select(m => m.NexusId).Distinct();
-        public IEnumerable<string> NexusOnlyNames => Mods.Where(m => m.SiteId == 0 && !m.IsSelf && m.Author.Length > 0 && m.Author != UnknownAuthor)
-                                                         .Select(m => NameKey(m.Name) + "~" + NameKey(m.Author)).Where(k => k.Length > 4 && !k.EndsWith("~")).Distinct();
+        /// <remarks>Also "file~dll" for each mod's own plugin files (since 1.17.1), so mods put in by hand are found by their files.</remarks>
+        public IEnumerable<string> NexusOnlyNames
+        {
+            get
+            {
+                var keys = Mods.Where(m => m.SiteId == 0 && !m.IsSelf && m.Author.Length > 0 && m.Author != UnknownAuthor)
+                               .Select(m => NameKey(m.Name) + "~" + NameKey(m.Author)).Where(k => k.Length > 4 && !k.EndsWith("~")).Distinct().ToList();
+                foreach (var m in Mods)
+                {
+                    if (keys.Count >= 190) break;
+                    if (m.SiteId > 0 || m.IsSelf) continue;
+                    foreach (var d in LocalDlls(m).Take(4))
+                    {
+                        var q = d + "~dll";
+                        if (d.Length >= 3 && !keys.Contains(q)) keys.Add(q);
+                    }
+                }
+                return keys;
+            }
+        }
         public bool KnowsNexus(int id) => _nexus.ContainsKey(id);
         /// <summary>Look at new DLLs again (another copy of the same mod was just removed, so one that was blocked may start now).</summary>
         public void ForgetVerdicts() => _verdicts.Clear();
         public bool IsSiteInstalled(int siteId) => Mods.Any(m => m.SiteId == siteId && m.State != ModState.WillRemove);
         public ModEntry SiteEntry(int siteId) => Mods.FirstOrDefault(m => m.SiteId == siteId && m.State != ModState.WillRemove);
-        public void SetSiteInfo(SiteMod m) { if (m != null && m.Id > 0) _site[m.Id] = m; }
+        public void SetSiteInfo(SiteMod m) { if (m != null && m.Id > 0) { _site[m.Id] = m; _dllOwners = null; } }
         public bool IsInstalled(int nexusId) => Mods.Any(m => m.NexusId == nexusId && m.State != ModState.WillRemove);
 
         public const string UnknownAuthor = "Unknown author";
@@ -907,8 +925,61 @@ namespace NomadModManager
         /// and offers whichever is newer. The match is the Nexus page the author linked on the website, or else the same
         /// name by the same author.
         /// </summary>
+        // ------------------------------------------------------------------
+        // Matching by plugin files (since 1.17.1). Mods put in by hand (straight from a download, or by another manager)
+        // had no update check unless the plugin named its author, because they were matched only by name and author.
+        // The website lists the .dll files in each mod's download; a mod whose own .dll is on exactly one mod's list
+        // is that mod, and its website page gives its Nexus page too.
+
+        private readonly Dictionary<string, string[]> _localDlls = new Dictionary<string, string[]>();
+        private Dictionary<string, int> _dllOwners;   // how many website mods ship each file; reset when the website's list changes
+
+        /// <summary>The mod's own plugin files (name keys), read once per mod path.</summary>
+        private string[] LocalDlls(ModEntry m)
+        {
+            var full = m.Full ?? "";
+            if (_localDlls.TryGetValue(full, out var known)) return known;
+            var l = new List<string>();
+            try
+            {
+                if (m.IsFolder && Directory.Exists(full))
+                    l.AddRange(Directory.GetFiles(full, "*.dll", SearchOption.AllDirectories).Take(8).Select(f => NameKey(Path.GetFileNameWithoutExtension(f))));
+                else
+                {
+                    var n = Path.GetFileName(full);
+                    var at = n.IndexOf(".dll", StringComparison.OrdinalIgnoreCase);
+                    if (at > 0) l.Add(NameKey(n.Substring(0, at)));
+                }
+            }
+            catch { }
+            return _localDlls[full] = l.ToArray();
+        }
+
+        /// <summary>A mod not installed from the website that carries one website mod's plugin file takes that mod's
+        /// Nexus page (and its author and name where it has none), so the site/Nexus comparison finds it.</summary>
+        private void MatchByFiles(ModEntry m)
+        {
+            if (m.SiteId > 0 || m.IsSelf || _site.Count == 0) return;
+            var mine = LocalDlls(m);
+            if (mine.Length == 0) return;
+            // A file more than one website mod ships (a shared library) says nothing about which mod it is.
+            if (_dllOwners == null)
+            {
+                _dllOwners = new Dictionary<string, int>();
+                foreach (var s in _site.Values) foreach (var d in s.Dlls.Distinct()) _dllOwners[d] = _dllOwners.TryGetValue(d, out var c) ? c + 1 : 1;
+            }
+            var owners = _dllOwners;
+            var hits = _site.Values.Where(s => s.Dlls.Any(d => owners[d] == 1 && mine.Contains(d))).Take(2).ToList();
+            if (hits.Count != 1) return;
+            var hit = hits[0];
+            if (m.NexusId == 0 && hit.NexusId > 0) m.NexusId = hit.NexusId;
+            if (m.Author.Length == 0 || m.Author == UnknownAuthor) m.Author = hit.Author;
+            if (NameKey(m.Name) != NameKey(hit.Name) && m.NexusId == 0) m.Name = hit.Name;
+        }
+
         private void CrossCheck(ModEntry m)
         {
+            MatchByFiles(m);
             SiteMod siteMod = null;
             if (m.SiteId > 0) _site.TryGetValue(m.SiteId, out siteMod);
             else

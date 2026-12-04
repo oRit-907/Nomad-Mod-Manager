@@ -211,7 +211,7 @@ namespace NomadModManager
 
         public void Close()
         {
-            if (_browserOpen) CloseBrowser();
+            if (BrowserShown) CloseBrowser();
             IsOpen = false;
             _confirm = null;
             _editing = _capturing = _dragging = null;
@@ -264,14 +264,14 @@ namespace NomadModManager
             if (_capturing != null && kb != null) { CaptureKey(kb); return; }
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (_browserOpen && BrowserDismiss()) return;
+                if (BrowserShown && BrowserDismiss()) return;
                 if (_editing != null) { _editing = null; return; }
                 if (_naming) { _naming = false; return; }
                 if (_packNaming) { _packNaming = false; return; }
                 Back();
                 return;
             }
-            if (_browserOpen && BrowserInput(kb, pad)) return;   // the page gets the mouse, keys and controller
+            if (BrowserShown && BrowserInput(kb, pad)) return;   // the page gets the mouse, keys and controller
 
             try
             {
@@ -311,7 +311,7 @@ namespace NomadModManager
         /// <summary>One step back: out of a page or settings, otherwise close the menu.</summary>
         private void Back()
         {
-            if (_browserOpen) { CloseBrowser(); return; }
+            if (BrowserShown) { CloseBrowser(); return; }
             if (_tab == TabSite && (_siteDetails != null || _siteDetailsLoading != 0)) { CloseSiteDetails(); return; }
             if (_tab == TabPacks && _packNaming) { _packNaming = false; return; }
             if (_tab == TabPacks && (_pack != null || _packLoading != 0)) { ClosePack(); return; }
@@ -363,7 +363,7 @@ namespace NomadModManager
         private void OnText(char ch)
         {
             if (!IsOpen || _capturing != null) return;
-            if (_browserOpen) { BrowserType(ch); return; }
+            if (BrowserShown) { BrowserType(ch); return; }
             if (_editing != null) { Type(ref _editText, ch, 200, () => CommitEdit()); return; }
             if ((_tab == TabInstalled || _tab == TabSettings) && _settingsFor != null) { Type(ref _settingsFilter, ch, 40, null); _scrollY = 0; return; }
             if (_tab == TabProfiles && _naming) { Type(ref _profileName, ch, 40, SaveProfile); return; }
@@ -531,6 +531,7 @@ namespace NomadModManager
                 WarmStep();
             }
             long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+            DrawMinimized();
             DrawToasts();
             // Times a slow draw (the first few only), so the log says which part a stutter came from.
             long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -564,7 +565,7 @@ namespace NomadModManager
             var content = new Rect(cx, 44 * _s, Screen.width - cx - 44 * _s, Screen.height - 88 * _s);
             Glass(content, 16);
             var inner = new Rect(content.x + 28 * _s, content.y + 24 * _s, content.width - 56 * _s, content.height - 48 * _s);
-            if (_browserOpen) { DrawBrowser(inner); return; }   // Nexus, inside the menu
+            if (BrowserShown) { DrawBrowser(inner); return; }   // Nexus, inside the menu
             switch (_tab)
             {
                 case TabInstalled:

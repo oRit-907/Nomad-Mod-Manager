@@ -147,7 +147,7 @@ namespace NomadModManager
                             // list read here only has the mods that must match, so such a mod was never found on any host
                             // and was always paused: guests with Nomad Dog saw no dogs, and Retro RV HUD's shared turn
                             // signals never arrived.
-                            if (!NetCheck.AffectsCached(mod)) continue;
+                            if (!NetGuard.Pausable(mod)) continue;   // (1.17.4: and not one that checks for the host itself)
                             new Harmony(patch.owner).Unpatch(original, pm);
                             Held.Add(new Paused { Original = original, Patch = pm, Owner = patch.owner, Mod = mod.Name, Kind = kind, Priority = patch.priority, Before = patch.before, After = patch.after });
                             if (!PausedMods.Contains(mod.Name)) PausedMods.Add(mod.Name);
@@ -158,7 +158,7 @@ namespace NomadModManager
             }
 
             // Mods whose messages and Commands NetGuard will hold back (they change multiplayer, the host lacks them).
-            foreach (var m in cat.Mods.Where(m => !m.IsSelf && !m.IsLoader && Profiles.IsOn(m) && NetCheck.AffectsCached(m) && !HostHas(m)))
+            foreach (var m in cat.Mods.Where(m => !m.IsSelf && !m.IsLoader && Profiles.IsOn(m) && NetGuard.Pausable(m) && !HostHas(m)))
                 if (!PausedMods.Contains(m.Name)) PausedMods.Add(m.Name);
             PausedMods.Sort(StringComparer.OrdinalIgnoreCase);
 

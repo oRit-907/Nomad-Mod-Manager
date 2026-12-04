@@ -116,6 +116,7 @@ namespace NomadModManager
         /// <summary>Nexus mods to install (file id 0 = the mod's newest main file): they open one after another in the web browser.</summary>
         private void BrowseNexus(List<(int ModId, int FileId)> items, string what)
         {
+            Unminimize();
             items = items.Where(i => i.ModId > 0).GroupBy(i => i.ModId).Select(g => g.First()).ToList();
             if (items.Count == 0) return;
             SaveBackups.Create("before installing " + what, true);
@@ -130,6 +131,7 @@ namespace NomadModManager
         /// <summary>Nomad Drive's mods on Nexus, in the player's web browser.</summary>
         private void OpenNexusHere()
         {
+            Unminimize();
             Application.OpenURL($"https://www.nexusmods.com/games/{Nexus.GameDomain}/mods");
             Toast("Opened Nexus Mods in your web browser. Press Install on a mod here and the Mods menu installs what you download.", true);
         }
@@ -262,7 +264,7 @@ namespace NomadModManager
 
         // ------------------------------------------------------------------ drawing
 
-        private void DrawBrowser(Rect r)
+        private void DrawBrowserBody(Rect r)
         {
             if (Btn(new Rect(r.x, r.y, 160 * _s, 40 * _s), _browserNow.ModId == 0 ? "‹  Done" : "‹  Cancel", false)) { CloseBrowser(); return; }
             var y = r.y + 64 * _s;
