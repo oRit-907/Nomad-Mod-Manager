@@ -20,7 +20,7 @@ namespace NomadModManager
     public class ModManagerPlugin : BaseUnityPlugin
     {
         public const string Guid = "akorit.nomadmodmanager";
-        public const string Version = "1.18.0";
+        public const string Version = "1.18.1";
 
         internal static ModManagerPlugin I;
         internal static ManualLogSource Log;

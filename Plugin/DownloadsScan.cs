@@ -67,19 +67,21 @@ namespace NomadModManager
                     var now = DateTime.Now;
                     foreach (var dir in _dirs)
                     {
-                        FileInfo[] files;
-                        try { files = new DirectoryInfo(dir).GetFiles(); } catch { continue; }
-                        foreach (var fi in files)
+                        string[] files;
+                        try { files = Directory.GetFiles(dir); } catch { continue; }
+                        foreach (var path in files)
                         {
                             if (!_run) return;
-                            var ext = fi.Extension.ToLowerInvariant();
+                            var ext = (Path.GetExtension(path) ?? "").ToLowerInvariant();
                             try
                             {
-                                if (Array.IndexOf(PartialExt, ext) >= 0) { if ((now - fi.LastWriteTime).TotalMinutes < 2) snap.Busy = true; continue; }
+                                var fi = new FileInfo(path);
+                                var written = fi.LastWriteTimeUtc.ToLocalTime();
+                                if (Array.IndexOf(PartialExt, ext) >= 0) { if ((now - written).TotalMinutes < 2) snap.Busy = true; continue; }
                                 if (Array.IndexOf(ArchiveExt, ext) < 0) continue;
-                                var written = fi.LastWriteTime;
-                                if ((now - written).TotalHours >= 24 && written < _since && fi.CreationTime < _since) continue;   // old: neither new nor recent
-                                var e = new Entry { Path = fi.FullName, Length = fi.Length, Written = written, Created = fi.CreationTime };
+                                var created = File.GetCreationTimeUtc(path).ToLocalTime();
+                                if ((now - written).TotalHours >= 24 && written < _since && created < _since) continue;   // old: neither new nor recent
+                                var e = new Entry { Path = path, Length = fi.Length, Written = written, Created = created };
                                 if ((e.Written >= _since || e.Created >= _since) && e.Length > 0)
                                 {
                                     try { using (File.Open(e.Path, FileMode.Open, FileAccess.Read, FileShare.Read)) { } e.CanOpen = true; } catch { }
