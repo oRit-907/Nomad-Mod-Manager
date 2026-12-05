@@ -331,8 +331,8 @@ namespace NomadModManager
                 _cache = null;
                 if (new FileInfo(FilePath).Length > 120_000)
                 {
-                    var lines = File.ReadAllLines(FilePath);
-                    File.WriteAllLines(FilePath, lines.Skip(Math.Max(0, lines.Length - 300)).ToArray());
+                    var lines = GameFile.ReadAllLines(FilePath);
+                    GameFile.WriteAllLines(FilePath, lines.Skip(Math.Max(0, lines.Length - 300)).ToArray());
                 }
             }
             catch { }
@@ -345,10 +345,10 @@ namespace NomadModManager
             try
             {
                 if (File.Exists(FilePath))
-                    foreach (var l in File.ReadAllLines(FilePath))
+                    foreach (var l in GameFile.ReadAllLines(FilePath))
                     {
                         if (l.Length < 21) continue;
-                        if (DateTime.TryParse(l.Substring(0, 19), out var t)) list.Add((t, l.Substring(21)));
+                        if (DateTime.TryParse(l.Substring(0, 19), null, System.Globalization.DateTimeStyles.None, out var t)) list.Add((t, l.Substring(21)));
                     }
             }
             catch { }

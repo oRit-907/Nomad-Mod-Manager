@@ -170,7 +170,7 @@ namespace BepInEx6Compat
                 ["Logging.Console"] = new Dictionary<string, string> { ["Enabled"] = "false" },
                 ["Logging.Disk"] = new Dictionary<string, string> { ["Enabled"] = "false" },
             };
-            var lines = File.Exists(cfg) ? File.ReadAllLines(cfg).ToList() : new List<string> { "## BepInEx 6 settings, used by BepInEx 6 Compatibility on BepInEx 5. Logging stays off: BepInEx 5 writes the log." };
+            var lines = File.Exists(cfg) ? GameFile.ReadAllLines(cfg).ToList() : new List<string> { "## BepInEx 6 settings, used by BepInEx 6 Compatibility on BepInEx 5. Logging stays off: BepInEx 5 writes the log." };
             foreach (var section in wanted)
             {
                 var start = lines.FindIndex(l => l.Trim() == "[" + section.Key + "]");
@@ -185,7 +185,7 @@ namespace BepInEx6Compat
                 }
             }
             Directory.CreateDirectory(Path.GetDirectoryName(cfg));
-            File.WriteAllLines(cfg, lines.ToArray());
+            GameFile.WriteAllLines(cfg, lines.ToArray());
         }
     }
 

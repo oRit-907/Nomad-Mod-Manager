@@ -695,18 +695,18 @@ namespace NomadModManager
                 done = submitted =>
                 {
                     _steamTyping = false;
-                    try { ev.RemoveEventHandler(null, done); } catch { }
+                    try { ev.GetRemoveMethod(true).Invoke(null, new object[] { done }); } catch { }
                     if (!submitted || !_browserOpen) return;
                     string text;
                     try { text = get.Invoke(null, null) as string ?? ""; } catch { return; }
                     InGameBrowser.Send("focus 1");
                     foreach (var ch in text) if (ch >= 32 && ch != 127) InGameBrowser.Send($"char {(int)ch} 0");
                 };
-                ev.AddEventHandler(null, done);
+                ev.GetAddMethod(true).Invoke(null, new object[] { done });
                 // (normal, single line, the prompt, at most 256 characters, nothing typed yet)
                 var ok = show.Invoke(null, new object[] { Enum.ToObject(ps[0].ParameterType, 0), Enum.ToObject(ps[1].ParameterType, 0), "Type for the page", 256, "" }) as bool? == true;
                 if (ok) { _steamTyping = true; return; }
-                try { ev.RemoveEventHandler(null, done); } catch { }
+                try { ev.GetRemoveMethod(true).Invoke(null, new object[] { done }); } catch { }
             }
             catch (Exception e) { ModManagerPlugin.Log.LogInfo("Steam's on-screen keyboard: " + e.Message); }
             Toast("Steam's on-screen keyboard opens in Big Picture mode or on Steam Deck. Otherwise, type with a keyboard.", false);

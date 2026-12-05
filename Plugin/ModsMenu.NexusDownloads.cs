@@ -86,7 +86,7 @@ namespace NomadModManager
                     {
                         var js = Path.Combine(prof, "prefs.js");
                         if (!File.Exists(js)) continue;
-                        foreach (var line in File.ReadAllLines(js))
+                        foreach (var line in GameFile.ReadAllLines(js))
                         {
                             if (line.IndexOf("\"browser.download.dir\"", StringComparison.Ordinal) < 0) continue;
                             var parts = line.Split('"');

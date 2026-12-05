@@ -133,7 +133,7 @@ namespace NomadModManager
                     mine.NexusId = kv.Key; mine.OnNexus = true;
                     mine.NexusDownloads = (long?)n["downloads"] ?? 0;
                     mine.NexusEndorsements = (long?)n["endorsements"] ?? 0;
-                    if (DateTime.TryParse((string)n["updatedAt"], out var up))
+                    if (DateTime.TryParse((string)n["updatedAt"], null, System.Globalization.DateTimeStyles.None, out var up))
                     {
                         var secs = (long)(up.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
                         if (secs > mine.Updated) mine.Updated = secs;
@@ -220,7 +220,7 @@ namespace NomadModManager
             {
                 _comparedThisSession = true;
                 _sessionBase = f["last"] as JObject;
-                if (DateTime.TryParse((string)f["lastAt"], out var at)) ComparedWith = at; else ComparedWith = null;
+                if (DateTime.TryParse((string)f["lastAt"], null, System.Globalization.DateTimeStyles.None, out var at)) ComparedWith = at; else ComparedWith = null;
             }
             var today = DateTime.Now.ToString("yyyy-MM-dd");
             var days = f["days"] as JObject ?? new JObject();

@@ -95,7 +95,7 @@ namespace NomadModManager
                 if (!Seen.Add(asm) || !IsMod(asm)) continue;
                 Type[] types;
                 try { types = asm.GetTypes(); }
-                catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+                catch (ReflectionTypeLoadException e) { types = GameReflect.LoadedTypes(e); }
                 catch { continue; }
                 foreach (var t in types)
                 {

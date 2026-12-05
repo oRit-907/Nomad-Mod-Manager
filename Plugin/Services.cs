@@ -152,7 +152,7 @@ namespace NomadModManager
             if (d2.Picture.Length > 0) d2.Images.Add(new KeyValuePair<string, string>(d2.Picture, "Main picture"));
             foreach (System.Text.RegularExpressions.Match im in new System.Text.RegularExpressions.Regex(@"\[img[^\]]*\]\s*(https?://[^\[\s]+?)\s*\[/img\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Matches(Html((string)data["mod"]["description"] ?? "")))
                 AddImage(d2, im.Groups[1].Value, "");
-            if (DateTime.TryParse((string)data["mod"]["updatedAt"], out var up)) d2.Updated = up;
+            if (DateTime.TryParse((string)data["mod"]["updatedAt"], null, System.Globalization.DateTimeStyles.None, out var up)) d2.Updated = up;
             foreach (var n in data["mod"]["modRequirements"]?["nexusRequirements"]?["nodes"] as JArray ?? new JArray())
             {
                 var ext = (bool?)n["externalRequirement"] ?? false;
@@ -528,7 +528,7 @@ namespace NomadModManager
                 foreach (var exe in FindIn(root, 2))
                 {
                     var v = VersionOf(exe) ?? new Version(0, 0);
-                    if (best == null || v > bestV) { best = exe; bestV = v; }
+                    if (best == null || v.CompareTo(bestV) > 0) { best = exe; bestV = v; }
                 }
             }
             return best;

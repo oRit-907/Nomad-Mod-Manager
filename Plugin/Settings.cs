@@ -193,7 +193,7 @@ namespace NomadModManager
         {
             var list = new List<Setting>();
             string[] lines;
-            try { lines = System.IO.File.ReadAllLines(path); } catch { return list; }
+            try { lines = GameFile.ReadAllLines(path); } catch { return list; }
             var section = "";
             var cur = new Setting();
             foreach (var raw in lines)
@@ -258,7 +258,7 @@ namespace NomadModManager
             }
             try
             {
-                var lines = System.IO.File.ReadAllLines(File).ToList();
+                var lines = GameFile.ReadAllLines(File).ToList();
                 var section = "";
                 for (var i = 0; i < lines.Count; i++)
                 {
@@ -268,7 +268,7 @@ namespace NomadModManager
                     var eq = l.IndexOf('=');
                     if (eq <= 0 || l.Substring(0, eq).Trim() != s.Key) continue;
                     lines[i] = s.Key + " = " + value;
-                    System.IO.File.WriteAllLines(File, lines.ToArray());
+                    GameFile.WriteAllLines(File, lines.ToArray());
                     s.Value = value;
                     return null;
                 }

@@ -83,7 +83,7 @@ namespace NomadModManager
             }
             Directory.CreateDirectory(dir);
             int n = MoveInto(old, dir, true);
-            try { if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old); } catch { }
+            try { if (!Directory.GetFileSystemEntries(old).Any()) Directory.Delete(old, false); } catch { }
             return n > 0 ? $"Took {n} file(s) over from BepInEx\\NomadModManager into the Mods menu's data folder." : null;
         }
 
@@ -155,7 +155,7 @@ namespace NomadModManager
                     var target = Path.Combine(to, name);
                     if (top && name.Equals("pending.txt", StringComparison.OrdinalIgnoreCase))
                     {
-                        File.AppendAllLines(target, File.ReadAllLines(f));
+                        GameFile.AppendAllLines(target, GameFile.ReadAllLines(f));
                         File.Delete(f);
                         n++;
                     }
@@ -177,7 +177,7 @@ namespace NomadModManager
                     var target = Path.Combine(to, Path.GetFileName(d));
                     if (!Directory.Exists(target)) { Directory.Move(d, target); n++; continue; }
                     n += MoveInto(d, target, false);
-                    if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+                    if (!Directory.GetFileSystemEntries(d).Any()) Directory.Delete(d, false);
                 }
                 catch { }
             }
@@ -208,7 +208,7 @@ namespace NomadModManager
                 // (the list here, and whatever Nomad Mod Downloader has queued in the old place since the game started)
                 var lines = new List<string>();
                 foreach (var f in new[] { ListFile(gameRoot), LegacyListFile(gameRoot) })
-                    if (File.Exists(f)) lines.AddRange(File.ReadAllLines(f));
+                    if (File.Exists(f)) lines.AddRange(GameFile.ReadAllLines(f));
                 foreach (var raw in lines)
                 {
                     var line = raw.Trim();
@@ -231,7 +231,7 @@ namespace NomadModManager
             // (what was read from the old place is in this list now)
             try { var was = LegacyListFile(gameRoot); if (File.Exists(was)) File.Delete(was); } catch { }
             if (ops.Count == 0) { if (File.Exists(f)) File.Delete(f); return; }
-            File.WriteAllLines(f, ops.Select(o => o.Key + "|" + o.Value).ToArray());
+            GameFile.WriteAllLines(f, ops.Select(o => o.Key + "|" + o.Value).ToArray());
         }
 
         /// <summary>Queues an op. disable/enable cancel each other; remove replaces both.</summary>

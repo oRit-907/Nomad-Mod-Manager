@@ -486,7 +486,7 @@ namespace NomadModManager
             foreach (var dir in mod.Files.Select(f => LoaderPaths.Map(f)).Where(f => f.StartsWith(LoaderPaths.Plugins + "/", StringComparison.OrdinalIgnoreCase) && f.Count(c => c == '/') >= 3)
                          .Select(f => string.Join("/", f.Split('/').Take(3).ToArray())).Distinct())
             {
-                try { var full = SafeJoin(root, dir); if (Directory.Exists(full) && !Directory.GetFileSystemEntries(full, "*", SearchOption.AllDirectories).Any(e => File.Exists(e))) Directory.Delete(full, true); } catch { }
+                try { var full = SafeJoin(root, dir); if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full, "*", SearchOption.AllDirectories).Any(e => File.Exists(e))) Directory.Delete(full, true); } catch { }
             }
             var all = Installed();
             all.RemoveAll(m => m.Id == mod.Id);

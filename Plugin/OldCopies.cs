@@ -46,7 +46,7 @@ internal static class OldCopies
 					string g = a.ConstructorArguments[0].Value as string;
 					if (string.IsNullOrEmpty(g)) continue;
 					guids.Add(g);
-					if (Version.TryParse(Clean(a.ConstructorArguments[2].Value as string), out Version v) && v > best) best = v;
+					if (Version.TryParse(Clean(a.ConstructorArguments[2].Value as string), out Version v) && v.CompareTo(best) > 0) best = v;
 				}
 			}
 		}

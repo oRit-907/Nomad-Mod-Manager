@@ -353,7 +353,7 @@ namespace NomadModManager
                     using (var ms = new MemoryStream()) { d.Asm.Write(ms); bytes = ms.ToArray(); }
                     var loaded = Assembly.Load(bytes);
                     Type[] types;
-                    try { types = loaded.GetTypes(); } catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+                    try { types = loaded.GetTypes(); } catch (ReflectionTypeLoadException e) { types = GameReflect.LoadedTypes(e); }
                     result.Add((d.Dll, types));
                 }
                 return result;

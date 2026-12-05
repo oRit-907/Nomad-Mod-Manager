@@ -49,7 +49,7 @@ namespace NomadModManager
         private static DateTime TimeOf(string dir)
         {
             var reason = Path.Combine(dir, ReasonName);
-            try { return File.Exists(reason) ? File.GetLastWriteTime(reason) : Directory.GetCreationTime(dir); } catch { return DateTime.MinValue; }
+            try { return File.Exists(reason) ? File.GetLastWriteTime(reason) : Directory.GetCreationTimeUtc(dir).ToLocalTime(); } catch { return DateTime.MinValue; }
         }
 
         /// <summary>The backup folders, newest first.</summary>
@@ -73,7 +73,7 @@ namespace NomadModManager
             var file = Path.Combine(dir, ListName);
             if (!File.Exists(file)) return null;
             var list = new List<Entry>();
-            foreach (var line in File.ReadAllLines(file))
+            foreach (var line in GameFile.ReadAllLines(file))
             {
                 var a = line.Split('\t');
                 if (a.Length < 5 || !long.TryParse(a[1], out var size) || !long.TryParse(a[2], out var time)) continue;
@@ -87,7 +87,7 @@ namespace NomadModManager
         {
             var file = Path.Combine(dir, ListName);
             var tmp = file + ".tmp";
-            File.WriteAllLines(tmp, list.Select(e => e.Rel + "\t" + e.Size + "\t" + e.Time + "\t" + e.Hash + "\t" + e.Holder).ToArray());
+            GameFile.WriteAllLines(tmp, list.Select(e => e.Rel + "\t" + e.Size + "\t" + e.Time + "\t" + e.Hash + "\t" + e.Holder).ToArray());
             if (File.Exists(file)) File.Delete(file);
             File.Move(tmp, file);
         }

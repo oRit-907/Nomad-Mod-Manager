@@ -212,7 +212,12 @@ namespace NomadModManager
                 try { h = CreateFileW(@"\\.\pipe\discord-ipc-" + i, 0xC0000000 /* read + write */, 0, IntPtr.Zero, 3 /* open existing */, 0, IntPtr.Zero); }
                 catch (Exception e) { ModManagerPlugin.Log.LogWarning("Discord: can't open Discord's pipe here (" + e.Message + ")."); _stop = true; return null; }
                 if (h == null || h.IsInvalid) { h?.Dispose(); continue; }
-                return new FileStream(h, FileAccess.ReadWrite, 4096, false);
+                // (the game's mscorlib has no FileStream(SafeFileHandle, ...) constructor: the stream takes over the raw handle)
+                var raw = h.DangerousGetHandle();
+                h.SetHandleAsInvalid();
+#pragma warning disable CS0618
+                return new FileStream(raw, FileAccess.ReadWrite, true, 4096);
+#pragma warning restore CS0618
             }
             return null;
         }
