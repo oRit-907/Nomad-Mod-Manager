@@ -1256,22 +1256,6 @@ namespace NomadModManager
             try { list = m.IsSelf ? new List<StartupProblem>() : StartupLog.For(m); } catch { list = new List<StartupProblem>(); }
             // A mod that's running only gets its non-blocking reports.
             if (m.State == ModState.Running || m.State == ModState.StartedNow) list = list.Where(p => !p.Blocking || p.Kind == ProblemKind.Error).ToList();
-            // Running mods that change the same game code as another running mod.
-            if (!m.IsSelf && (m.State == ModState.Running || m.State == ModState.StartedNow))
-            {
-                try
-                {
-                    foreach (var (other, methods) in Conflicts.For(m, _cat.Mods))
-                        list.Add(new StartupProblem
-                        {
-                            Kind = ProblemKind.Conflict, Plugin = m.Name, Other = other, Blocking = false,
-                            Title = "Changes the same game code as " + other,
-                            Detail = "Both change " + string.Join(", ", methods.Take(4).ToArray()) + (methods.Count > 4 ? $" and {methods.Count - 4} more" : "")
-                                     + ". That's often fine; if something acts strangely, try with one of them switched off.",
-                        });
-                }
-                catch { }
-            }
             _problems[m.Rel] = (Time.unscaledTime + 3f, list);
             return list;
         }
