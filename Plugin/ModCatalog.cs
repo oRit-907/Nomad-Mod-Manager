@@ -86,6 +86,21 @@ namespace NomadModManager
         }
 
         /// <summary>Not offered in Browse mods: a mod loader or BepInEx add-on, or a hidden author's mod.</summary>
+        /// <summary>1.18.3: mods the Mods menu leaves out completely (not listed, not updated, not in lobby or profile lists): AkoRit's own cheat menu.</summary>
+        private static readonly string[] PrivateGuids = { "nomaddrive.nomadcheats" };
+        private static readonly string[] PrivateFiles = { "NomadCheats" };
+
+        public static bool IsPrivateMod(ModEntry m)
+        {
+            foreach (var g in m.Guids)
+                foreach (var p in PrivateGuids)
+                    if (string.Equals(g, p, StringComparison.OrdinalIgnoreCase)) return true;
+            var file = Path.GetFileNameWithoutExtension(m.Full);
+            foreach (var p in PrivateFiles)
+                if (string.Equals(file, p, StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetFileName(m.Full), p, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         public static bool HiddenFromBrowse(string name, string author) => IsBepInExPackName(name) || IsHiddenAuthor(author);
 
         public static bool IsBepInExPackName(string n)
@@ -306,6 +321,7 @@ namespace NomadModManager
                 if (m.Name.Length == 0) ReadMeta(m);
                 if (m.Name.Length == 0) m.Name = Path.GetFileNameWithoutExtension(full);
                 m.IsSelf = m.Guids.Contains(ModManagerPlugin.Guid);
+                if (ModEntry.IsPrivateMod(m)) continue;   // 1.18.3: never listed, offered, updated or shared
 
                 // The Nexus edition can't reach the website, so mods installed there by the website edition are treated like
                 // any other mod (matched to Nexus for updates). Their website records stay, for switching back.
