@@ -65,7 +65,7 @@ namespace NomadModManager
             if (lb != null)
             {
                 var t = lb.GetType();
-                t.GetField("url", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(lb, Community.Site);
+                t.GetField("url", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(lb, SiteApi.Site);
                 t.GetField("steamAppId", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(lb, 0u);
             }
 

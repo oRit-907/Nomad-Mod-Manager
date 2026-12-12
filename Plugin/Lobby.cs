@@ -90,7 +90,7 @@ namespace NomadModManager
         public static string ToInviteLink(List<SharedMod> mods, string joinCode, string hostName)
         {
             var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(Encode(mods, 1800))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-            var link = Community.Site + "invite?c=" + b64;
+            var link = SiteApi.Site + "invite?c=" + b64;
             if (!string.IsNullOrEmpty(joinCode)) link += "&j=" + Uri.EscapeDataString(joinCode);
             if (!string.IsNullOrEmpty(hostName)) link += "&h=" + Uri.EscapeDataString(hostName.Length > 32 ? hostName.Substring(0, 32) : hostName);
             return link;

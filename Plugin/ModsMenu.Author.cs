@@ -50,7 +50,7 @@ namespace NomadModManager
             var y = r.y + 76 * _s;
             if (!AuthorStats.Loaded)
             {
-                var msg = AuthorStats.Loading ? "Looking up your mods on " + (Edition.Nexus ? "Nexus Mods" : Community.HostName + " and Nexus Mods") + "…"
+                var msg = AuthorStats.Loading ? "Looking up your mods on " + (Edition.Nexus ? "Nexus Mods" : SiteApi.HostName + " and Nexus Mods") + "…"
                     : AuthorStats.Error.Length > 0 ? AuthorStats.Error : "Press Refresh to look up your mods.";
                 Lbl(new Rect(r.x, y, r.width, 60 * _s), msg, Tint(_wrap, AuthorStats.Error.Length > 0 && !AuthorStats.Loading ? CWarn : CMuted));
                 return;
@@ -116,7 +116,7 @@ namespace NomadModManager
                     {
                         bxr -= 96 * _s;
                         if (Btn(new Rect(bxr, by, 90 * _s, 38 * _s), "Site", false))
-                            Application.OpenURL(m.SitePage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? m.SitePage : Community.Site + "mod/" + m.SiteId);
+                            Application.OpenURL(m.SitePage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? m.SitePage : SiteApi.Site + "mod/" + m.SiteId);
                     }
                 }
                 cy += (rowH + gap) * _s;

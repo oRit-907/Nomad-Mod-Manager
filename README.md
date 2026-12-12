@@ -2,8 +2,8 @@
 
 A BepInEx 5 plugin for Nomad Drive by AkoRit that adds a **Mods** button to the main menu and pause menu: find, install,
 update and switch mods on and off without a restart, and play online without getting kicked.
-This repo has all of the Mods menu: its source (`Plugin/`, `Patcher/`, `Shared/`, `Lang/`), the in-game browser the
-website edition uses (`NomadBrowser/`), and its releases. (It used to live in the
+This repo has all of the Mods menu: its source (`Plugin/`, `Patcher/`, `Shared/`, `Lang/`) and its releases. (`NomadBrowser/`
+is the in-game browser the website edition used until 1.19.0; it isn't used any more.) (It used to live in the
 NomadModDownloader repo, which is no longer online.)
 
 ## Two editions
@@ -13,8 +13,13 @@ NomadModDownloader repo, which is no longer online.)
 | Where | [nomaddrivemods.online/mod/1](https://nomaddrivemods.online/mod/1) | [Nexus Mods](https://www.nexusmods.com/nomaddrive/mods/51) |
 | Build | `dotnet build Plugin -c Release` | `dotnet build Plugin -c Release -p:NexusEdition=true` |
 | Mods from | the website (Browse mods, packs, Subscribe) and Nexus | Nexus only (Browse mods) |
-| Nexus installs | in the menu's own browser (NomadBrowser, downloaded once from GitHub) | in your own web browser: the menu installs the file from your Downloads folder (.zip, .7z, .rar, .dll) |
+| Nexus installs | in your own web browser: the menu installs the file from your Downloads folder (.zip, .7z, .rar, .dll) | the same |
 | Updates | updates itself from the website | never updates itself; shows Nexus updates |
+
+**How it's laid out (1.19.0):** like Nomad Mod Downloader. `Plugin/Core/` holds what doesn't draw anything:
+`Catalog.cs` (SiteApi: the website's API), `NexusApi.cs`, `DownloadWatch.cs` (the player's Downloads folders),
+`ModInstaller.cs` (InstalledMod, Manifest over community.json and nexus.json, InstallPlan, Analyze, Install, Uninstall),
+`SiteInstaller.cs` (website downloads and subscriptions), `MiniZip.cs` and `Unpack.cs`. The `ModsMenu.*` files are the pages.
 | Internet | the website, GitHub, Nexus | Nexus Mods only |
 
 Everything that differs is behind `Edition.Nexus` / `#if NEXUS_EDITION` (see `Plugin/Edition.cs`).

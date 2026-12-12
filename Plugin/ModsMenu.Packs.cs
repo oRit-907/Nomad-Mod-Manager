@@ -83,7 +83,7 @@ namespace NomadModManager
                          : $"Unsubscribed from {p.Name}. Its mods are removed, except ones you subscribed to some other way.", true);
                 // Its mods from Nexus: the missing ones are installed from Nexus, one after another.
                 if (on) InstallNexusRequirements(p.Nexus.Where(n => !_cat.IsInstalled(n.Id)).Select(n => n.Id).ToList(), p.Name);
-                _host.StartCoroutine(Community.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow(), force: true));
+                _host.StartCoroutine(SiteInstaller.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow(), force: true));
             }));
         }
 
@@ -95,8 +95,8 @@ namespace NomadModManager
         }
 
         /// <summary>Website mods you have installed (they can start a new pack, or be added to one).</summary>
-        private List<SiteInstall> InstalledSiteMods() =>
-            Community.Installed().Where(i => i.Id > 0 && !ModEntry.IsLoaderName(i.Name)).GroupBy(i => i.Id).Select(g => g.First()).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        private List<InstalledMod> InstalledSiteMods() =>
+            Manifest.Site().Where(i => i.SiteId > 0 && !ModEntry.IsLoaderName(i.Name)).GroupBy(i => i.SiteId).Select(g => g.First()).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         private void StartNewPack()
         {
@@ -122,7 +122,7 @@ namespace NomadModManager
                 }));
                 return;
             }
-            var mods = _packFromInstalled ? InstalledSiteMods().Select(i => i.Id).ToList() : new List<int>();
+            var mods = _packFromInstalled ? InstalledSiteMods().Select(i => i.SiteId).ToList() : new List<int>();
             _packBusy = -1;
             _host.StartCoroutine(SitePacks.Create(name, mods, (p, err) =>
             {
@@ -217,15 +217,15 @@ namespace NomadModManager
                     Toast(firstErr ?? "No mods on the website or Nexus Mods match \"" + text + "\".", false);
             }
             _packFound.Clear(); _packNexusFound.Clear();
-            _host.StartCoroutine(Community.Search(text, 0, null, 1, (list, total, counts, err) =>
+            _host.StartCoroutine(SiteApi.Search(text, 0, null, 1, (list, total, counts, err) =>
             {
                 if (err == null) _packFound.AddRange(list.Where(m => !ModEntry.IsLoaderName(m.Name)).Take(12));
                 Finished(err);
             }));
-            _host.StartCoroutine(Nexus.Search(text, 0, 0, 12, (list, total, err) =>
+            _host.StartCoroutine(NexusApi.Search(text, 0, 0, 12, (list, total, err) =>
             {
                 if (err == null && list != null)
-                    _packNexusFound.AddRange(list.Where(n => !n.Hidden && n.Id != NexusLoaderId && n.Id != Nexus.DownloaderModId && !ModEntry.IsLoaderName(n.Name)).Take(8));
+                    _packNexusFound.AddRange(list.Where(n => !n.Hidden && n.Id != NexusLoaderId && n.Id != NexusApi.DownloaderModId && !ModEntry.IsLoaderName(n.Name)).Take(8));
                 Finished(err);
             }));
         }
@@ -360,7 +360,7 @@ namespace NomadModManager
                 else if (n == 2) c = new Rect(r.x + i * (half + 2 * _s), r.y, half, r.height);
                 else if (n == 3 && i == 0) c = new Rect(r.x, r.y, half, r.height);
                 else { var k = n == 3 ? i + 1 : i; c = new Rect(r.x + (k % 2) * (half + 2 * _s), r.y + (k / 2) * (half + 2 * _s), half, half); }
-                var tex = Nexus.Thumb(_host, pics[i]);
+                var tex = NexusApi.Thumb(_host, pics[i]);
                 if (tex != null) GUI.DrawTexture(c, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 8 * _s);
             }
         }
@@ -429,12 +429,12 @@ namespace NomadModManager
             y += 32 * _s;
 
             // The mods, then (when editing) ways to add more
-            var installed = _packEditing ? InstalledSiteMods().Where(i => p.ModList.All(m => m.Id != i.Id)).ToList() : new List<SiteInstall>();
+            var installed = _packEditing ? InstalledSiteMods().Where(i => p.ModList.All(m => m.Id != i.SiteId)).ToList() : new List<InstalledMod>();
             const float rowH = 66, gap = 8;
             var desc = p.Description.Trim();
             var descH = desc.Length > 0 && !_packEditing ? Mathf.Min(CH(_wrapSmall, Lang.C(desc), r.width - 30 * _s), 400 * _s) + 20 * _s : 0;
             var nexusInstalled = _packEditing
-                ? _cat.Mods.Where(m => m.NexusId > 0 && m.SiteId == 0 && !m.IsSelf && !m.IsLoader && m.NexusId != Nexus.DownloaderModId && p.Nexus.All(n => n.Id != m.NexusId))
+                ? _cat.Mods.Where(m => m.NexusId > 0 && m.SiteId == 0 && !m.IsSelf && !m.IsLoader && m.NexusId != NexusApi.DownloaderModId && p.Nexus.All(n => n.Id != m.NexusId))
                     .GroupBy(m => m.NexusId).Select(g => g.First()).ToList()
                 : new List<ModEntry>();
             var addH = _packEditing ? (60 + 50) * _s + _packFound.Count * (rowH + gap) * _s
@@ -509,7 +509,7 @@ namespace NomadModManager
                             Fill(row, row.Contains(Event.current.mousePosition) ? CCard : CRow, 12 * _s);
                             Lbl(new Rect(row.x + 18 * _s, row.y + 8 * _s, row.width - 200 * _s, 28 * _s), i.Name, _bold);
                             Lbl(new Rect(row.x + 18 * _s, row.y + 36 * _s, row.width - 200 * _s, 22 * _s), (i.Author.Length > 0 ? "by " + i.Author + "  ·  " : "") + "v" + i.Version.TrimStart('v', 'V'), Tint(_small, CMuted));
-                            if (Btn(new Rect(row.xMax - 140 * _s, row.y + (row.height - 40 * _s) / 2, 126 * _s, 40 * _s), "Add", true)) PackAdd(p, i.Id, i.Name);
+                            if (Btn(new Rect(row.xMax - 140 * _s, row.y + (row.height - 40 * _s) / 2, 126 * _s, 40 * _s), "Add", true)) PackAdd(p, i.SiteId, i.Name);
                         }
                         iy += (rowH + gap) * _s;
                     }
@@ -536,7 +536,7 @@ namespace NomadModManager
             Fill(row, row.Contains(Event.current.mousePosition) ? CCard : CRow, 12 * _s);
             var pic = new Rect(row.x + 8 * _s, row.y + 6 * _s, row.height - 12 * _s, row.height - 12 * _s);
             Fill(pic, CField, 8 * _s);
-            var tex = n.Thumb.Length > 0 ? Nexus.Thumb(_host, n.Thumb) : null;
+            var tex = n.Thumb.Length > 0 ? NexusApi.Thumb(_host, n.Thumb) : null;
             if (tex != null) GUI.DrawTexture(pic, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 8 * _s);
             var x = pic.xMax + 14 * _s;
             var right = row.xMax - 12 * _s;
@@ -557,7 +557,7 @@ namespace NomadModManager
             Fill(row, row.Contains(Event.current.mousePosition) ? CCard : CRow, 12 * _s);
             var pic = new Rect(row.x + 8 * _s, row.y + 6 * _s, row.height - 12 * _s, row.height - 12 * _s);
             Fill(pic, CField, 8 * _s);
-            var tex = Nexus.Thumb(_host, m.Card.Length > 0 ? m.Card : m.Thumb);
+            var tex = NexusApi.Thumb(_host, m.Card.Length > 0 ? m.Card : m.Thumb);
             if (tex != null) GUI.DrawTexture(pic, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 8 * _s);
             var x = pic.xMax + 14 * _s;
             var right = row.xMax - 12 * _s;

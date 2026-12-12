@@ -22,7 +22,7 @@ namespace NomadModManager
         public long Endorsements => SiteEndorsements + NexusEndorsements;
         // changes: since the player last opened the page (last game session), and over 7 days
         public long NewDownloads = -1, NewEndorsements = -1, WeekDownloads = -1, WeekEndorsements = -1;
-        public string NexusPage => $"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{NexusId}";
+        public string NexusPage => $"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{NexusId}";
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ namespace NomadModManager
                     for (var page = 1; page <= 25; page++)
                     {
                         JObject json = null; string err = null;
-                        yield return Community.GetJson("do=mods&per=48&sort=updated&page=" + page, j => json = j, e => err = e);
+                        yield return SiteApi.GetJson("do=mods&per=48&sort=updated&page=" + page, j => json = j, e => err = e);
                         if (err != null) { siteErr = err; break; }
                         var arr = json["mods"] as JArray ?? new JArray();
                         foreach (var t in arr)
@@ -116,8 +116,8 @@ namespace NomadModManager
                 if (linked.Count > 0)
                 {
                     JToken data = null;
-                    var q = "query {" + string.Join("", linked.Take(40).Select(id => $" m{id}: mod(modId: {id}, gameId: {Nexus.GameId}) {{ modId name version author downloads endorsements updatedAt }}").ToArray()) + " }";
-                    yield return Nexus.Query(q, null, d => data = d, e => nexusErr = nexusErr ?? e);
+                    var q = "query {" + string.Join("", linked.Take(40).Select(id => $" m{id}: mod(modId: {id}, gameId: {NexusApi.GameId}) {{ modId name version author downloads endorsements updatedAt }}").ToArray()) + " }";
+                    yield return NexusApi.Query(q, null, d => data = d, e => nexusErr = nexusErr ?? e);
                     if (data is JObject o) foreach (var p in o.Properties()) if (p.Value is JObject mo) nexus[(int?)mo["modId"] ?? 0] = mo;
                 }
                 if (nexusErr != null) NexusNote = "Nexus Mods: " + nexusErr;
@@ -126,7 +126,7 @@ namespace NomadModManager
                 {
                     if (kv.Key <= 0) continue;
                     var n = kv.Value;
-                    var name = Nexus.Html((string)n["name"] ?? "");
+                    var name = NexusApi.Html((string)n["name"] ?? "");
                     var mine = found.FirstOrDefault(f => f.NexusId == kv.Key)
                                ?? found.FirstOrDefault(f => f.NexusId == 0 && ModCatalog.NameKey(f.Name) == ModCatalog.NameKey(name));
                     if (mine == null) { mine = new AuthorMod { Name = name, Version = (string)n["version"] ?? "" }; found.Add(mine); }
@@ -164,13 +164,13 @@ namespace NomadModManager
             {
                 var filter = new JObject
                 {
-                    ["gameDomainName"] = new JArray(new JObject { ["value"] = Nexus.GameDomain, ["op"] = "EQUALS" }),
+                    ["gameDomainName"] = new JArray(new JObject { ["value"] = NexusApi.GameDomain, ["op"] = "EQUALS" }),
                     ["author"] = new JArray(new JObject { ["value"] = name, ["op"] = "WILDCARD" }),
                 };
                 var vars = new JObject { ["f"] = filter, ["o"] = offset, ["c"] = 50 };
                 const string q = "query($f: ModsFilter, $o: Int, $c: Int) { mods(filter: $f, offset: $o, count: $c) { totalCount nodes { modId name version author downloads endorsements updatedAt } } }";
                 JToken data = null; string err = null;
-                yield return Nexus.Query(q, vars, d => data = d, e => err = e);
+                yield return NexusApi.Query(q, vars, d => data = d, e => err = e);
                 if (err != null) { fail(err); yield break; }
                 var nodes = data?["mods"]?["nodes"] as JArray ?? new JArray();
                 result.AddRange(nodes.Where(n => string.Equals(((string)n["author"] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase)));
@@ -186,11 +186,11 @@ namespace NomadModManager
             var result = new List<JToken>();
             for (var offset = 0; offset < 400; offset += 50)
             {
-                var filter = new JObject { ["gameDomainName"] = new JArray(new JObject { ["value"] = Nexus.GameDomain, ["op"] = "EQUALS" }) };
+                var filter = new JObject { ["gameDomainName"] = new JArray(new JObject { ["value"] = NexusApi.GameDomain, ["op"] = "EQUALS" }) };
                 var vars = new JObject { ["f"] = filter, ["s"] = new JArray(new JObject { ["updatedAt"] = new JObject { ["direction"] = "DESC" } }), ["o"] = offset, ["c"] = 50 };
                 const string q = "query($f: ModsFilter, $s: [ModsSort!], $o: Int, $c: Int) { mods(filter: $f, sort: $s, offset: $o, count: $c) { totalCount nodes { modId name version author downloads endorsements updatedAt } } }";
                 JToken data = null; string err = null;
-                yield return Nexus.Query(q, vars, d => data = d, e => err = e);
+                yield return NexusApi.Query(q, vars, d => data = d, e => err = e);
                 if (err != null) { fail(err); yield break; }
                 var nodes = data?["mods"]?["nodes"] as JArray ?? new JArray();
                 result.AddRange(nodes.Where(n => IsMine((string)n["author"], names)));

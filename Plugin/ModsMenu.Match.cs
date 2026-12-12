@@ -19,15 +19,15 @@ namespace NomadModManager
             int ok = 0, failed = 0; var restart = false;
             foreach (var w in wants)
             {
-                while (Community.Busy != 0) yield return null;   // one install at a time
+                while (SiteInstaller.Busy != 0) yield return null;   // one install at a time
                 var done = false; var good = false; string msg = null;
-                yield return Community.Install(w.SiteId, w.SiteVersionId, (o, m) => { good = o; msg = m; done = true; });
+                yield return SiteInstaller.Install(w.SiteId, w.SiteVersionId, (o, m) => { good = o; msg = m; done = true; });
                 if (!done) continue;
                 if (good) { ok++; if (msg != null && msg.Contains("restart")) restart = true; }
                 else { failed++; ModManagerPlugin.Log?.LogWarning($"Couldn't get {w.Name} v{w.Version}: {msg}"); }
             }
             _cat.RefreshNow();
-            var text = $"Got {ok} mod(s) from {Community.HostName} on the exact version" + (failed > 0 ? $"; {failed} failed (see Activity)" : "") + ".";
+            var text = $"Got {ok} mod(s) from {SiteApi.HostName} on the exact version" + (failed > 0 ? $"; {failed} failed (see Activity)" : "") + ".";
             if (restart) text += " Some replace files in use: restart the game to switch over.";
             else if (_cat.ReloadItems > 0 && !_host.AtMainMenu) text += " Press Reload to apply.";
             Toast(text, failed == 0);
@@ -46,7 +46,7 @@ namespace NomadModManager
             foreach (var w in wants)
             {
                 var files = new List<NexusFileInfo>();
-                yield return Nexus.Files(w.NexusId, l => files = l);
+                yield return NexusApi.Files(w.NexusId, l => files = l);
                 var want = (w.Version ?? "").TrimStart('v', 'V');
                 var f = files.FirstOrDefault(x => x.Version.TrimStart('v', 'V') == want && x.Category == "MAIN") ?? files.FirstOrDefault(x => x.Version.TrimStart('v', 'V') == want);
                 items.Add((w.NexusId, f?.Id ?? 0));   // gone from Nexus: the newest one

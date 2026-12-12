@@ -20,7 +20,7 @@ namespace NomadModManager
     public class ModManagerPlugin : BaseUnityPlugin
     {
         public const string Guid = "akorit.nomadmodmanager";
-        public const string Version = "1.18.3";
+        public const string Version = "1.19.0";
 
         internal static ModManagerPlugin I;
         internal static ManualLogSource Log;
@@ -78,6 +78,15 @@ namespace NomadModManager
             // 1.13.1: the menu draws with GUI (never GUILayout), so Unity's extra layout pass every frame is skipped.
             useGUILayout = false;
             OldCopies.SweepInBackground();   // a plugin found twice keeps its newest copy (1.17.6)
+            System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { Manifest.Reconcile(); } catch { } });   // records of mods removed since (Core/ModInstaller.cs)
+            // 1.19.0: Nexus installs use the player's own web browser in both editions, so the old in-game browser's files go.
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var data = Pending.Dir(Paths.GameRootPath);
+                foreach (var d in new[] { "browser", "browser.new", "browser-data" })
+                    try { var full = System.IO.Path.Combine(data, d); if (System.IO.Directory.Exists(full)) System.IO.Directory.Delete(full, true); } catch { }
+                try { var zip = System.IO.Path.Combine(data, "browser-download.zip"); if (System.IO.File.Exists(zip)) System.IO.File.Delete(zip); } catch { }
+            });
             UseSettingsFile("ModManager", "ModManager", Guid);
             AutoStart = Config.Bind("General", "StartNewModsAutomatically", true,
                 "Start newly installed mods right away when they can run without a restart (only at the main menu).");
@@ -157,24 +166,17 @@ namespace NomadModManager
 #endif
             NexusAccount.Load();
             EditionSwitch.Check();
-#if NEXUS_EDITION
-            // The Nexus edition: Nexus Mods only. Files are downloaded by the player in their own web browser.
+            // Nexus mods (both editions, as in Nomad Mod Downloader): the player downloads them in their own web browser.
             DownloadsFolder = Config.Bind("Nexus", "DownloadsFolder", "",
                 "Where your web browser saves downloads, if it isn't your usual Downloads folder. The Mods menu installs a Nexus mod once its file appears there.");
+            if (!Edition.Nexus)
+            {
+                CommunitySite = Config.Bind("Community", "Website", SiteApi.DefaultSite,
+                    "The Nomad Drive Mods community website the Browse mods page reads from. Its mods install straight from the game.");
+                SetSite();
+                CommunitySite.SettingChanged += (_, __) => SetSite();
+            }
             StartCoroutine(Poll());
-#else
-            CommunitySite = Config.Bind("Community", "Website", Community.DefaultSite,
-                "The Nomad Drive Mods community website the Browse mods page reads from. Its mods install straight from the game.");
-            SetSite();
-            CommunitySite.SettingChanged += (_, __) => SetSite();
-
-            BrowserAutoGet = Config.Bind("Nexus", "DownloadBrowserByItself", true,
-                "Get the Mods menu's browser for Nexus Mods by itself in the background (a one-time download, about 170 MB, then small updates), so Install is ready right away. Off: it's downloaded the first time you press Install.");
-            BrowserCloseWhenDone = Config.Bind("Nexus", "CloseBrowserWhenInstalled", true,
-                "Close the Mods menu's browser by itself once the mods you pressed Install on are installed. Off: it stays open until you press Close. When you open Nexus just to look around, it always stays open.");
-            StartCoroutine(Poll());
-            StartCoroutine(PrepareBrowser());
-#endif
             Logger.LogInfo("Nomad Mod Manager loaded. Open it with the Mods button on the main menu or in the pause menu.");
         }
 
@@ -185,32 +187,17 @@ namespace NomadModManager
         internal ConfigEntry<int> BackupsKept, BackupsMaxMb;
         internal static ConfigEntry<string> NexusClientId;
         internal ConfigEntry<string> DownloadsFolder;
-        internal ConfigEntry<bool> BrowserAutoGet;
-        internal ConfigEntry<bool> BrowserCloseWhenDone;
-
-        /// <summary>
-        /// Gets (or updates) the in-game browser in the background a little after the game starts, so Nexus installs
-        /// are ready without a "Get the browser" step. Quietly retried at the next start if it fails.
-        /// </summary>
-        private IEnumerator PrepareBrowser()
-        {
-            yield return new WaitForSecondsRealtime(25f);   // after the game has loaded
-            if (BrowserAutoGet == null || !BrowserAutoGet.Value) yield break;
-            if (Application.platform != RuntimePlatform.WindowsPlayer || InGameBrowser.Installed || InGameBrowser.Fetching) yield break;
-            Logger.LogInfo(InGameBrowser.HasBase ? "Updating the in-game browser in the background." : "Getting the in-game browser for Nexus Mods in the background (one time, about 170 MB).");
-            yield return InGameBrowser.Fetch((ok, msg) => { if (ok) Logger.LogInfo("The in-game browser is ready."); });
-        }
         internal ConfigEntry<string> CommunitySite;
 
         private void SetSite()
         {
             var site = (CommunitySite.Value ?? "").Trim();
-            if (site.Length == 0) site = Community.DefaultSite;
+            if (site.Length == 0) site = SiteApi.DefaultSite;
             if (!site.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !site.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) site = "https://" + site;
             // Accept the address of any page on the site.
             var cut = site.IndexOf("index.php", StringComparison.OrdinalIgnoreCase);
             if (cut > 0) site = site.Substring(0, cut);
-            Community.Site = site.TrimEnd('/') + "/";
+            SiteApi.Site = site.TrimEnd('/') + "/";
         }
         internal ConfigEntry<string> Language;
         private static bool _quitWatch;
@@ -221,7 +208,6 @@ namespace NomadModManager
         /// </summary>
         private void OnQuitting()
         {
-            try { InGameBrowser.Close(); } catch { }
             try { DiscordPresence.Shutdown(); } catch { }
             if (_quitWatch || EndOnQuit == null || !EndOnQuit.Value) return;
             _quitWatch = true;

@@ -273,9 +273,9 @@ namespace NomadModManager
                 yield return Get(Api + "/user/tracked_mods.json", auth.Value, (j, err) => t = j);
                 Endorsed.Clear(); Tracked.Clear();
                 foreach (var x in (e as JArray ?? new JArray()).OfType<JObject>())
-                    if ((string)x["domain_name"] == Nexus.GameDomain && ((string)x["status"] ?? "") == "Endorsed") Endorsed.Add((int?)x["mod_id"] ?? 0);
+                    if ((string)x["domain_name"] == NexusApi.GameDomain && ((string)x["status"] ?? "") == "Endorsed") Endorsed.Add((int?)x["mod_id"] ?? 0);
                 foreach (var x in (t as JArray ?? new JArray()).OfType<JObject>())
-                    if ((string)x["domain_name"] == Nexus.GameDomain) Tracked.Add((int?)x["mod_id"] ?? 0);
+                    if ((string)x["domain_name"] == NexusApi.GameDomain) Tracked.Add((int?)x["mod_id"] ?? 0);
                 _listsLoaded = e != null || t != null;
             }
             finally { _listsLoading = false; }
@@ -288,7 +288,7 @@ namespace NomadModManager
             yield return Auth(a => auth = a);
             if (auth == null) { done(false, "Sign in with Nexus first (Settings)."); yield break; }
             JToken r = null; string err = null;
-            yield return PostForm($"{Api}/games/{Nexus.GameDomain}/mods/{modId}/{(on ? "endorse" : "abstain")}.json",
+            yield return PostForm($"{Api}/games/{NexusApi.GameDomain}/mods/{modId}/{(on ? "endorse" : "abstain")}.json",
                 new Dictionary<string, string> { ["version"] = version ?? "" }, auth.Value, (j, e) => { r = j; err = e; });
             if (r == null)
             {
@@ -309,7 +309,7 @@ namespace NomadModManager
             yield return Auth(a => auth = a);
             if (auth == null) { done(false, "Sign in with Nexus first (Settings)."); yield break; }
             JToken r = null; string err = null;
-            var url = $"{Api}/user/tracked_mods.json?domain_name={Nexus.GameDomain}";
+            var url = $"{Api}/user/tracked_mods.json?domain_name={NexusApi.GameDomain}";
             yield return Send(on ? "POST" : "DELETE", url, Form(new Dictionary<string, string> { ["mod_id"] = modId.ToString() }), auth.Value, (j, e) => { r = j; err = e; }, null);
             if (r == null) { done(false, err ?? "Nexus didn't change tracking."); yield break; }
             if (on) Tracked.Add(modId); else Tracked.Remove(modId);

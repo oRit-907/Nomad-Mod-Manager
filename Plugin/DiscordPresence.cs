@@ -94,7 +94,7 @@ namespace NomadModManager
                 activity["assets"] = new JObject { ["large_image"] = image, ["large_text"] = "Nomad Drive, modded with Nomad Mod Manager" };
             if (P.DiscordButtons.Value)
             {
-                var url = Edition.Nexus ? $"https://www.nexusmods.com/{Nexus.GameDomain}" : Community.Site;
+                var url = Edition.Nexus ? $"https://www.nexusmods.com/{NexusApi.GameDomain}" : SiteApi.Site;
                 activity["buttons"] = new JArray(new JObject { ["label"] = "Get the mods", ["url"] = url });
             }
             return activity.ToString(Newtonsoft.Json.Formatting.None);

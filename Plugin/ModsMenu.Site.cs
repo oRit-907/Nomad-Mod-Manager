@@ -22,7 +22,7 @@ namespace NomadModManager
             _siteError = null;
             if (!more) { _siteResults.Clear(); _sitePage = 0; _scrollY = 0; _siteHidden = 0; }
             var page = _sitePage + 1;
-            _host.StartCoroutine(Community.Search(_siteSearch, _siteSort, _siteCategory, page, (list, total, counts, err) =>
+            _host.StartCoroutine(SiteApi.Search(_siteSearch, _siteSort, _siteCategory, page, (list, total, counts, err) =>
             {
                 _siteLoading = false;
                 if (err != null) { _siteError = err; return; }
@@ -41,7 +41,7 @@ namespace NomadModManager
         {
             Lbl(new Rect(r.x, r.y, r.width, 36 * _s), "Browse mods", _h2);
             var all = _siteCounts.Values.Sum(v => v);
-            var sub = (all > 0 ? all + " mods" : "Mods") + " from " + Community.HostName + "  ·  virus-scanned  ·  install right here";
+            var sub = (all > 0 ? all + " mods" : "Mods") + " from " + SiteApi.HostName + "  ·  virus-scanned  ·  install right here";
             // Account buttons on the right: the website account (or the button to make one), alerts, upload.
             if (SiteAccount.Has && !SiteAccount.Checked) _host.StartCoroutine(SiteAccount.Refresh());
             var hx = r.xMax;
@@ -64,16 +64,16 @@ namespace NomadModManager
             hx -= 138 * _s;
             if (Btn(new Rect(hx, r.y + 4 * _s, 130 * _s, 40 * _s), _siteLoading ? "Refreshing…" : "Refresh", false) && !_siteLoading)
             {
-                Nexus.ClearThumbs(u => u.IndexOf(Community.HostName, StringComparison.OrdinalIgnoreCase) >= 0);
+                NexusApi.ClearThumbs(u => u.IndexOf(SiteApi.HostName, StringComparison.OrdinalIgnoreCase) >= 0);
                 RunSiteSearch(false);
                 CheckUpdates();
-                Toast($"Refreshing {Community.HostName}…", true);
+                Toast($"Refreshing {SiteApi.HostName}…", true);
             }
             Lbl(new Rect(r.x, r.y + 34 * _s, hx - r.x - 12 * _s, 22 * _s), sub, Tint(_small, CMuted));
 
             var y = r.y + 70 * _s;
             var sortW = 118 * _s;
-            var fieldR = new Rect(r.x, y, r.width - Community.SortNames.Length * (sortW + 8 * _s) - 118 * _s, 42 * _s);
+            var fieldR = new Rect(r.x, y, r.width - SiteApi.SortNames.Length * (sortW + 8 * _s) - 118 * _s, 42 * _s);
             Fill(fieldR, CField, 11 * _s);
             var caret = (Time.unscaledTime % 1f) < 0.5f ? "|" : " ";
             Lbl(new Rect(fieldR.x + 16 * _s, fieldR.y, fieldR.width - 56 * _s, fieldR.height),
@@ -86,9 +86,9 @@ namespace NomadModManager
             }
             if (Btn(new Rect(fieldR.xMax + 8 * _s, y, 102 * _s, 42 * _s), "Search", true) || _siteEnter) { _siteEnter = false; RunSiteSearch(false); }
             var sx = fieldR.xMax + 118 * _s;
-            for (var i = 0; i < Community.SortNames.Length; i++)
+            for (var i = 0; i < SiteApi.SortNames.Length; i++)
             {
-                if (Btn(new Rect(sx, y, sortW, 42 * _s), Community.SortNames[i], false, _siteSort == i) && _siteSort != i) { _siteSort = i; RunSiteSearch(false); }
+                if (Btn(new Rect(sx, y, sortW, 42 * _s), SiteApi.SortNames[i], false, _siteSort == i) && _siteSort != i) { _siteSort = i; RunSiteSearch(false); }
                 sx += sortW + 8 * _s;
             }
             y += 54 * _s;
@@ -119,7 +119,7 @@ namespace NomadModManager
                 Fill(box, Alpha(CAccent, 0.12f), 12 * _s);
                 var waiting = SiteAccount.PairCode != null;
                 Lbl(new Rect(box.x + 18 * _s, box.y + 10 * _s, box.width - 420 * _s, 28 * _s),
-                    waiting ? "Finish signing in in your browser" : "Sign in to your " + Community.HostName + " account?", Tint(_bold, CAccent));
+                    waiting ? "Finish signing in in your browser" : "Sign in to your " + SiteApi.HostName + " account?", Tint(_bold, CAccent));
                 Lbl(new Rect(box.x + 18 * _s, box.y + 38 * _s, box.width - 420 * _s, 48 * _s),
                     waiting ? "Log in, or make a free account, then press Connect on the page. The menu picks it up by itself."
                             : "The website opens in your browser: log in, or make a free account there. Then mods you install here count as yours, the site tells you when they update, and you can endorse mods from the game.",
@@ -136,12 +136,12 @@ namespace NomadModManager
                 y += 104 * _s;
             }
 
-            if (Community.Busy != 0)
+            if (SiteInstaller.Busy != 0)
             {
                 var bar = new Rect(r.x, y, r.width, 44 * _s);
                 Fill(bar, CField, 11 * _s);
-                Fill(new Rect(bar.x, bar.y, Mathf.Max(22 * _s, bar.width * Mathf.Clamp01(Community.Progress)), bar.height), Alpha(CAccent, 0.35f), 11 * _s);
-                Lbl(new Rect(bar.x + 16 * _s, bar.y, bar.width - 32 * _s, bar.height), Community.Status + $"  {Community.Progress * 100:0}%", Tint(_smallBold, CText));
+                Fill(new Rect(bar.x, bar.y, Mathf.Max(22 * _s, bar.width * Mathf.Clamp01(SiteInstaller.Progress)), bar.height), Alpha(CAccent, 0.35f), 11 * _s);
+                Lbl(new Rect(bar.x + 16 * _s, bar.y, bar.width - 32 * _s, bar.height), SiteInstaller.Status + $"  {SiteInstaller.Progress * 100:0}%", Tint(_smallBold, CText));
                 y += 56 * _s;
             }
 
@@ -150,13 +150,13 @@ namespace NomadModManager
             {
                 Lbl(new Rect(view.x, view.y, view.width, 60 * _s), _siteError, Tint(_wrap, CBad));
                 if (Btn(new Rect(view.x, view.y + 64 * _s, 140 * _s, 40 * _s), "Try again", true)) RunSiteSearch(false);
-                if (Btn(new Rect(view.x + 150 * _s, view.y + 64 * _s, 220 * _s, 40 * _s), "Open the website", false)) Application.OpenURL(Community.Site);
+                if (Btn(new Rect(view.x + 150 * _s, view.y + 64 * _s, 220 * _s, 40 * _s), "Open the website", false)) Application.OpenURL(SiteApi.Site);
                 return;
             }
             if (_siteResults.Count == 0)
             {
                 Lbl(new Rect(view.x, view.y, view.width, 40 * _s), _siteLoading ? "Loading mods…"
-                    : _siteSearch.Length > 0 || _siteCategory != null ? "No mods found." : "No mods on " + Community.HostName + " yet. Be the first to upload one!", Tint(_body, CMuted));
+                    : _siteSearch.Length > 0 || _siteCategory != null ? "No mods found." : "No mods on " + SiteApi.HostName + " yet. Be the first to upload one!", Tint(_body, CMuted));
                 return;
             }
 
@@ -187,7 +187,7 @@ namespace NomadModManager
         {
             var entry = SiteInstalledEntry(m);   // installed from here, or the same mod installed from Nexus
             if (ModEntry.IsLoaderName(m.Name)) { if (Btn(r, loaderLabel ?? (CS(_bold, Lang.C(InstallLabel(m))).x + 24 * _s <= r.width ? InstallLabel(m) : "Check"), false)) { if (!Downloader.ShowCheck()) Toast("Install or repair BepInEx with Check BepInEx (get it on nomaddrivemods.online), with the game closed.", true); } return; }
-            if (Community.Busy == m.Id) { StatusText(r, $"Installing… {Community.Progress * 100:0}%", CAccent); return; }
+            if (SiteInstaller.Busy == m.Id) { StatusText(r, $"Installing… {SiteInstaller.Progress * 100:0}%", CAccent); return; }
             if (entry != null && entry.UpdateStaged) { StatusText(r, entry.LiveLater ? "Press Reload to finish" : "Restart to finish", CWarn); return; }
             // Only when a version is out that's higher than the installed one (from here or Nexus, whichever is higher).
             if (entry != null && entry.UpdateAvailable) { StatusText(r, "Update ready", CWarn); return; }
@@ -204,7 +204,7 @@ namespace NomadModManager
             var thumb = new Rect(r.x + 12 * _s, r.y + 12 * _s, square ? th : Mathf.Min(th * 16f / 9f, r.width * 0.42f), th);
             Fill(thumb, CRow, 10 * _s);
             var picUrl = square ? m.Card : m.Thumb;
-            var tex = Nexus.Thumb(_host, picUrl);
+            var tex = NexusApi.Thumb(_host, picUrl);
             if (tex != null) GUI.DrawTexture(thumb, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 10 * _s);
             else Lbl(thumb, string.IsNullOrEmpty(picUrl) ? "No picture" : "…", Center(_small, CMuted));
 
@@ -231,10 +231,10 @@ namespace NomadModManager
                 if (entry == null || (entry.UpdateAvailable && !entry.UpdateStaged))
                 {
                     // Not installed: Install. Installed with a newer version out: Update.
-                    var busy = Community.Busy == m.Id || _siteInstalling == m.Id;
+                    var busy = SiteInstaller.Busy == m.Id || _siteInstalling == m.Id;
                     var main = entry == null ? "Install" : "Update";
                     var mw = Mathf.Min(Need(busy ? "Installing…" : main), w);
-                    if (busy) StatusText(new Rect(bx, by, mw, 40 * _s), Community.Busy == m.Id ? $"Installing… {Community.Progress * 100:0}%" : "Installing…", CAccent);
+                    if (busy) StatusText(new Rect(bx, by, mw, 40 * _s), SiteInstaller.Busy == m.Id ? $"Installing… {SiteInstaller.Progress * 100:0}%" : "Installing…", CAccent);
                     else if (Btn(new Rect(bx, by, mw, 40 * _s), main, true)) { if (entry == null) InstallSiteMod(m); else UpdateMod(entry); }
                     bx += mw + 8 * _s;
                     if (Need("Details") <= x + w - bx && Btn(new Rect(bx, by, Need("Details"), 40 * _s), "Details", false)) OpenSiteDetails(m);
@@ -257,7 +257,7 @@ namespace NomadModManager
         private static int NexusIdOf(string url)
         {
             var u = (url ?? "").ToLowerInvariant();
-            var key = "nexusmods.com/" + Nexus.GameDomain + "/mods/";
+            var key = "nexusmods.com/" + NexusApi.GameDomain + "/mods/";
             var i = u.IndexOf(key, StringComparison.Ordinal);
             if (i < 0) return 0;
             i += key.Length;
@@ -288,7 +288,7 @@ namespace NomadModManager
             _siteDetailsLoading = m.Id;
             _hasFocus = false;
             var id = m.Id;
-            _host.StartCoroutine(Community.Details(id, (d, err) =>
+            _host.StartCoroutine(SiteApi.Details(id, (d, err) =>
             {
                 if (_siteDetailsLoading != id) return;
                 _siteDetailsLoading = 0;
@@ -333,7 +333,7 @@ namespace NomadModManager
             Fill(pic, CRow, 12 * _s);
             if (m.Header.Length > 0 && !d.Images.Any(x => x.Key == m.Header)) d.Images.Insert(0, new KeyValuePair<string, string>(m.Header, "Header"));
             var mainPic = d.Images.Count > 0 && d.Images[0].Key != m.Header ? d.Images[0].Key : d.Images.Count > 1 ? d.Images[1].Key : m.Thumb;
-            var tex = Nexus.Thumb(_host, mainPic);
+            var tex = NexusApi.Thumb(_host, mainPic);
             if (tex != null) GUI.DrawTexture(pic, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 12 * _s);
             else Lbl(pic, string.IsNullOrEmpty(mainPic) ? "No picture" : "Loading picture…", Center(_small, CMuted));
             if (d.Images.Count > 0)
@@ -364,7 +364,7 @@ namespace NomadModManager
                 Lbl(new Rect(row.x + 34 * _s, row.y, row.width - 170 * _s, row.height), Clip(label, 70), _body);
                 var b = new Rect(row.xMax - 128 * _s, row.y + 4 * _s, 120 * _s, 36 * _s);
                 if (have) Lbl(b, "Installed", Center(_smallBold, CGood));
-                else if (q.Id > 0) { if (Community.Busy == q.Id) StatusText(b, "Installing…", CAccent); else if (Btn(b, "View", false)) OpenSiteDetails(new SiteMod { Id = q.Id, Name = q.Name }); }
+                else if (q.Id > 0) { if (SiteInstaller.Busy == q.Id) StatusText(b, "Installing…", CAccent); else if (Btn(b, "View", false)) OpenSiteDetails(new SiteMod { Id = q.Id, Name = q.Name }); }
                 else if (nx > 0 && !IsLoaderReq(q.Name, nx)) { if (Btn(b, "Install", true)) InstallFromNexus(nx); }   // the menu's browser
                 else if (q.Url.Length > 0 && Btn(b, "Open", false)) Application.OpenURL(q.Url);
                 ly += 50 * _s;
@@ -379,7 +379,7 @@ namespace NomadModManager
                 Lbl(new Rect(r.x, ly, leftW, reqH), reqText, req.Length > 0 ? _wrapSmall : Tint(_small, CMuted));
                 ly += reqH + 16 * _s;
             }
-            Lbl(new Rect(r.x, ly, leftW, 44 * _s), "Every file on " + Community.HostName + " passed a VirusTotal virus scan before it was listed.", Tint(_wrapSmall, CMuted));
+            Lbl(new Rect(r.x, ly, leftW, 44 * _s), "Every file on " + SiteApi.HostName + " passed a VirusTotal virus scan before it was listed.", Tint(_wrapSmall, CMuted));
 
             // Right: title, buttons, description and files
             var rx = pic.xMax + 28 * _s;
@@ -390,9 +390,9 @@ namespace NomadModManager
             var by = top + 70 * _s;
             var bx = rx;
             // Install puts the mod (and the website mods it needs) in now; Subscribe (below) does that and keeps it updated.
-            if (ModEntry.IsLoaderName(m.Name) || SiteInstalledEntry(m) != null || Community.Busy == m.Id || _siteInstalling == m.Id)
+            if (ModEntry.IsLoaderName(m.Name) || SiteInstalledEntry(m) != null || SiteInstaller.Busy == m.Id || _siteInstalling == m.Id)
             {
-                if (_siteInstalling == m.Id && Community.Busy != m.Id) StatusText(new Rect(bx, by, 160 * _s, 42 * _s), "Installing…", CAccent);
+                if (_siteInstalling == m.Id && SiteInstaller.Busy != m.Id) StatusText(new Rect(bx, by, 160 * _s, 42 * _s), "Installing…", CAccent);
                 else SiteStatus(new Rect(bx, by, 160 * _s, 42 * _s), m);
             }
             else if (Btn(new Rect(bx, by, 160 * _s, 42 * _s), "Install", true)) InstallSiteMod(m, d);
@@ -421,7 +421,7 @@ namespace NomadModManager
                         d.Subscribed = on;
                         Toast(on ? $"Subscribed to {m.Name}: it installs now and keeps itself up to date." : $"Unsubscribed from {m.Name}. It's removed if it was installed for the subscription.", true);
                         if (on && _siteMissingNexus.Count > 0) InstallNexusRequirements(_siteMissingNexus, m.Name);
-                        _host.StartCoroutine(Community.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow(), force: true));
+                        _host.StartCoroutine(SiteInstaller.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow(), force: true));
                     }));
                 }
             }
@@ -459,7 +459,7 @@ namespace NomadModManager
             }
             if (Btn(new Rect(r.xMax - 130 * _s, ty, 130 * _s, 36 * _s), "Refresh", false))
             {
-                Nexus.ClearThumbs(u => u.IndexOf(Community.HostName, StringComparison.OrdinalIgnoreCase) >= 0);
+                NexusApi.ClearThumbs(u => u.IndexOf(SiteApi.HostName, StringComparison.OrdinalIgnoreCase) >= 0);
                 var keepTab = _siteDetailTab;
                 OpenSiteDetails(m);
                 _siteDetailTab = keepTab;
@@ -496,7 +496,7 @@ namespace NomadModManager
                     Lbl(new Rect(fr.x + 16 * _s, fr.y + 34 * _s, fr.width - 220 * _s, 22 * _s), $"{v.File}  ·  {when:d MMM yyyy}  ·  {v.Size / 1048576f:0.##} MB", Tint(_small, CMuted));
                     if (v.Changelog.Length > 0) Lbl(new Rect(fr.x + 16 * _s, fr.y + 60 * _s, fr.width - 220 * _s, fr.height - 64 * _s), PlainText(v.Changelog), _wrapSmall);
                     var b = new Rect(fr.xMax - 196 * _s, fr.y + 12 * _s, 182 * _s, 40 * _s);
-                    if (Community.Busy == m.Id) StatusText(b, "Installing…", CAccent);
+                    if (SiteInstaller.Busy == m.Id) StatusText(b, "Installing…", CAccent);
                 }
                 y += verH[i] + 10 * _s;
             }
@@ -513,7 +513,7 @@ namespace NomadModManager
                 var labelH = it.Value.Length > 0 ? 30 * _s : 0;
                 var frame = new Rect(r.x, r.y, r.width, r.height - 56 * _s - labelH);
                 Fill(frame, new Color(0.06f, 0.07f, 0.1f, 1f), 12 * _s);
-                var big = Nexus.Thumb(_host, it.Key);
+                var big = NexusApi.Thumb(_host, it.Key);
                 if (big != null) GUI.DrawTexture(new Rect(frame.x + 8 * _s, frame.y + 8 * _s, frame.width - 16 * _s, frame.height - 16 * _s), big, ScaleMode.ScaleToFit, true);
                 else Lbl(frame, "Loading picture…", Center(_small, CMuted));
                 if (labelH > 0) Lbl(new Rect(r.x, frame.yMax + 6 * _s, r.width, 24 * _s), it.Value, Center(_body, CText));
@@ -536,7 +536,7 @@ namespace NomadModManager
                 if (tile.yMax < -20 || tile.y > r.height + 20) continue;
                 var img = new Rect(tile.x, tile.y, tileW, tileW * 9f / 16f);
                 Fill(img, CRow, 10 * _s);
-                var t = Nexus.Thumb(_host, images[i].Key);
+                var t = NexusApi.Thumb(_host, images[i].Key);
                 if (t != null) GUI.DrawTexture(img, t, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 10 * _s);
                 else Lbl(img, "…", Center(_small, CMuted));
                 Lbl(new Rect(tile.x, img.yMax + 4 * _s, tileW, 24 * _s), Clip(images[i].Value.Length > 0 ? images[i].Value : "Picture " + (i + 1), 48), Tint(_small, CMuted));
@@ -565,10 +565,10 @@ namespace NomadModManager
         /// </summary>
         private void InstallSiteMod(SiteMod m, SiteDetails known = null)
         {
-            if (Community.Busy != 0 || _siteInstalling != 0) { Toast("Another mod is still installing — one moment.", false); return; }
+            if (SiteInstaller.Busy != 0 || _siteInstalling != 0) { Toast("Another mod is still installing — one moment.", false); return; }
             if (known != null) { InstallSiteModWith(m, known); return; }
             _siteInstalling = m.Id;
-            _host.StartCoroutine(Community.Details(m.Id, (d, err) =>
+            _host.StartCoroutine(SiteApi.Details(m.Id, (d, err) =>
             {
                 _siteInstalling = 0;
                 if (d == null) { Toast(err ?? $"Couldn't read {m.Name}'s page. Try again.", false); return; }
@@ -596,10 +596,10 @@ namespace NomadModManager
 
         private void InstallFromSite(int modId, int versionId, string name, Action afterOk = null)
         {
-            if (Community.Busy != 0) { Toast("Another mod is still installing — one moment.", false); return; }
+            if (SiteInstaller.Busy != 0) { Toast("Another mod is still installing — one moment.", false); return; }
             SaveBackups.Create("before installing a mod", true);
             Toast($"Installing {name}…", true);
-            _host.StartCoroutine(Community.Install(modId, versionId, (ok, msg) =>
+            _host.StartCoroutine(SiteInstaller.Install(modId, versionId, (ok, msg) =>
             {
                 Toast(msg, ok);
                 if (ok) afterOk?.Invoke();
@@ -632,7 +632,7 @@ namespace NomadModManager
 
         private void InstallSiteMany(List<int> ids, string verb = "Updated")
         {
-            if (Community.Busy != 0) { Toast("Another mod is still installing — one moment.", false); return; }
+            if (SiteInstaller.Busy != 0) { Toast("Another mod is still installing — one moment.", false); return; }
             SaveBackups.Create(verb == "Updated" ? "before updating mods" : "before installing mods", true);
             _host.StartCoroutine(InstallSiteManyRun(ids, verb));
         }
@@ -643,12 +643,12 @@ namespace NomadModManager
             foreach (var id in ids)
             {
                 var ok = false;
-                yield return Community.Install(id, 0, (o, msg) => { ok = o; if (!o) Toast(msg, false); });
+                yield return SiteInstaller.Install(id, 0, (o, msg) => { ok = o; if (!o) Toast(msg, false); });
                 if (ok) done++;
                 if (_afterSiteInstall.TryGetValue(id, out var after)) { _afterSiteInstall.Remove(id); if (ok) after(); }
             }
             _cat.RefreshNow();
-            if (done > 0) Toast($"{verb} {done} mod(s) from {Community.HostName}." + (_cat.Mods.Any(m => m.UpdateStaged && m.LiveLater) ? " Press Reload to finish." : _cat.Mods.Any(m => m.UpdateStaged) ? " Restart to finish." : ""), true);
+            if (done > 0) Toast($"{verb} {done} mod(s) from {SiteApi.HostName}." + (_cat.Mods.Any(m => m.UpdateStaged && m.LiveLater) ? " Press Reload to finish." : _cat.Mods.Any(m => m.UpdateStaged) ? " Restart to finish." : ""), true);
         }
     }
 }

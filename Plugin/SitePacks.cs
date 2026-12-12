@@ -62,7 +62,7 @@ namespace NomadModManager
         public static IEnumerator List(Action<List<SitePack>, string> done)
         {
             JObject json = null; string err = null;
-            yield return Community.GetJson("do=packs", j => json = j, e => err = e);
+            yield return SiteApi.GetJson("do=packs", j => json = j, e => err = e);
             if (err != null) { done(null, err); yield break; }
             done((json["packs"] as JArray ?? new JArray()).Select(SitePack.Parse).Where(p => p.Id > 0).ToList(), null);
         }
@@ -70,7 +70,7 @@ namespace NomadModManager
         public static IEnumerator Details(int id, Action<SitePack, string> done)
         {
             JObject json = null; string err = null;
-            yield return Community.GetJson("do=pack&id=" + id, j => json = j, e => err = e);
+            yield return SiteApi.GetJson("do=pack&id=" + id, j => json = j, e => err = e);
             if (err != null) { done(null, err == "Mod not found" ? "That pack isn't there any more." : err); yield break; }
             done(SitePack.Parse(json), null);
         }
@@ -135,6 +135,6 @@ namespace NomadModManager
         }
 
         private static string Err(JObject j, long code, string fallback) =>
-            (string)j?["error"] ?? (code == 0 ? "Couldn't reach " + Community.HostName + "." : code == 401 ? "Sign in to your website account first." : fallback);
+            (string)j?["error"] ?? (code == 0 ? "Couldn't reach " + SiteApi.HostName + "." : code == 401 ? "Sign in to your website account first." : fallback);
     }
 }

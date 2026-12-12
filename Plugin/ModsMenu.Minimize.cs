@@ -37,11 +37,7 @@ namespace NomadModManager
         public void MinimizedTick()
         {
             if (!_browserMin || !_browserOpen) return;
-#if NEXUS_EDITION
             WatchDownloads();
-#else
-            foreach (var e in InGameBrowser.Pump()) BrowserEvent(e);
-#endif
         }
 
         /// <summary>Follows the download events for the card (called from BrowserEvent).</summary>
@@ -64,14 +60,7 @@ namespace NomadModManager
         private void MinimizeButton(Rect bar)
         {
             var b = new Rect(bar.xMax - 150 * _s, bar.y, 150 * _s, 40 * _s);
-#if !NEXUS_EDITION
-            Fill(new Rect(b.x - 10 * _s, b.y, b.width + 10 * _s, b.height), CField, 10 * _s);
-#endif
-#if NEXUS_EDITION
             var hit = Btn(b, "—  Minimize", false);
-#else
-            var hit = PadBtn(b, "—  Minimize", false);
-#endif
             if (hit)
             {
                 _browserMin = true; _minFinished = false;
@@ -93,11 +82,6 @@ namespace NomadModManager
                 installing = _browserInstalling;
                 status = _browserStatus;
                 good = _browserStatusGood;
-#if !NEXUS_EDITION
-                prompt = _browserPrompt;
-                if (prompt) { status = DownloadPrompt() + " Restore the browser to press it."; good = true; }
-                if (!string.IsNullOrEmpty(_browserError)) { status = _browserError; good = false; }
-#endif
                 done = _browserDone; total = _browserTotal; queued = _browserQueue.Count;
                 _minLastStatus = status; _minLastGood = good; _minLastDone = done; _minLastTotal = total;
                 if (installing || _minDownloading) _minBusyUntil = Time.unscaledTime + 8f;
@@ -122,11 +106,7 @@ namespace NomadModManager
 
             var count = total > 0 ? done + " of " + total + " installed" : done > 0 ? done + " installed" : "";
             if (queued > 0 && total == 0) count = queued + " waiting";
-#if NEXUS_EDITION
             const string title = "Nexus install";
-#else
-            const string title = "Nexus browser";
-#endif
             Lbl(new Rect(x, y, iw, 24 * _s), title + (_minFinished ? " · done" : " · minimized"), Tint(_smallBold, CAccent));
             Lbl(new Rect(x, y, iw, 24 * _s), count, Right(_small, CMuted));
             y += 28 * _s;
@@ -151,9 +131,7 @@ namespace NomadModManager
             if (_minDownloading) detail = (_minDlPct > 0 ? _minDlPct + "%" : "Starting") + (_minDlBytes > 0 ? "  ·  " + (_minDlBytes / 1048576f).ToString("0.0") + " MB" : "") + (_minDlName.Length > 0 ? "  ·  " + _minDlName : "");
             else if (installing) detail = "Installing" + (_minDlName.Length > 0 ? "  ·  " + _minDlName : "");
             else if (!canClick) detail = "Open the Mods menu to bring it back.";
-#if NEXUS_EDITION
             else if (_browserOpen && queued + (total - done) > 0) detail = "Download it on Nexus: it installs from here.";
-#endif
             if (canClick)
             {
                 float bw = 130 * _s, cw = 112 * _s, by = c.yMax - 50 * _s;

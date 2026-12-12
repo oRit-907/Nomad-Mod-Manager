@@ -398,7 +398,7 @@ namespace NomadModManager
             _checkedUpdates = true;
             _checkedAt = Time.realtimeSinceStartup;
             _cat.RefreshNow();
-            if (SiteAccount.Has) _host.StartCoroutine(Community.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow()));
+            if (SiteAccount.Has) _host.StartCoroutine(SiteInstaller.SyncSubscriptions((msg, good) => Toast(msg, good), () => _cat.RefreshNow()));
             var round = ++_checkRound;
             _checksLeft = 2;   // the website, Nexus (plus a second Nexus look-up the website's answer may need)
             void Done()
@@ -407,7 +407,7 @@ namespace NomadModManager
                 SettleUpdates();
             }
             // The website: updates for mods from there, and its copies of mods installed from Nexus (it may have a newer version).
-            _host.StartCoroutine(Community.Check(_cat.SiteIds.ToList(), mods =>
+            _host.StartCoroutine(SiteApi.Check(_cat.SiteIds.ToList(), mods =>
             {
                 foreach (var m in mods) _cat.SetSiteInfo(m);
                 _cat.RefreshNow();
@@ -416,7 +416,7 @@ namespace NomadModManager
                 if (more.Count > 0)
                 {
                     if (round == _checkRound) _checksLeft++;
-                    _host.StartCoroutine(Nexus.Lookup(more, list =>
+                    _host.StartCoroutine(NexusApi.Lookup(more, list =>
                     {
                         foreach (var x in list) _cat.SetNexusInfo(x.Id, x.Version, x.Author, x.Name, x.Summary);
                         _cat.RefreshNow();
@@ -428,7 +428,7 @@ namespace NomadModManager
             var ids = _cat.NexusIds.ToList();
             if (ids.Count == 0) Done();
             else
-                _host.StartCoroutine(Nexus.Lookup(ids, mods =>
+                _host.StartCoroutine(NexusApi.Lookup(ids, mods =>
                 {
                     foreach (var m in mods) _cat.SetNexusInfo(m.Id, m.Version, m.Author, m.Name, m.Summary);
                     _cat.RefreshNow();
@@ -452,9 +452,9 @@ namespace NomadModManager
             _cat.RefreshNow();
             var waiting = _cat.Mods.Where(m => m.UpdateAvailable && !m.UpdateStaged).ToList();
             if (waiting.Count == 0) return;
-            var site = waiting.Count(m => m.UpdateFrom == Community.HostName);
+            var site = waiting.Count(m => m.UpdateFrom == SiteApi.HostName);
             var nexus = waiting.Count - site;
-            var host = Community.HostName;
+            var host = SiteApi.HostName;
             string msg;
             if (site > 0 && nexus > 0) msg = Lang.F("{0} mod updates ({1} on {2}, {3} on Nexus).", waiting.Count, site, host, nexus);
             else if (waiting.Count == 1) msg = site > 0 ? Lang.F("1 mod update on {0}.", host) : Lang.T("1 mod update on Nexus.");
@@ -470,7 +470,7 @@ namespace NomadModManager
             _error = null;
             if (!more) { _results.Clear(); _scrollY = 0; }
             if (!more) { _fetched = 0; _skipped = 0; }
-            _host.StartCoroutine(Nexus.Search(_search, _sort, _fetched, 100, (list, total, err) =>
+            _host.StartCoroutine(NexusApi.Search(_search, _sort, _fetched, 100, (list, total, err) =>
             {
                 _loading = false;
                 if (err != null) { _error = err; return; }
@@ -729,7 +729,7 @@ namespace NomadModManager
             // Refresh: the list again from Nexus, fresh pictures, and update checks for what's installed.
             if (Btn(new Rect(r.xMax - 130 * _s, r.y + 4 * _s, 130 * _s, 40 * _s), _loading ? "Refreshing…" : "Refresh", false) && !_loading)
             {
-                Nexus.ClearThumbs(u => u.IndexOf(Community.HostName, StringComparison.OrdinalIgnoreCase) < 0);
+                NexusApi.ClearThumbs(u => u.IndexOf(SiteApi.HostName, StringComparison.OrdinalIgnoreCase) < 0);
                 RunSearch(false);
                 CheckUpdates();
                 Toast("Refreshing Nexus mods…", true);
@@ -751,9 +751,9 @@ namespace NomadModManager
             }
             if (Btn(new Rect(fieldR.xMax + 8 * _s, y, 102 * _s, 42 * _s), "Search", true) || _enterPressed) { _enterPressed = false; RunSearch(false); }
             var sx = fieldR.xMax + 118 * _s;
-            for (var i = 0; i < Nexus.SortNames.Length; i++)
+            for (var i = 0; i < NexusApi.SortNames.Length; i++)
             {
-                if (Btn(new Rect(sx, y, sortW, 42 * _s), Nexus.SortNames[i], false, _sort == i) && _sort != i) { _sort = i; RunSearch(false); }
+                if (Btn(new Rect(sx, y, sortW, 42 * _s), NexusApi.SortNames[i], false, _sort == i) && _sort != i) { _sort = i; RunSearch(false); }
                 sx += sortW + 8 * _s;
             }
             y += 54 * _s;
@@ -779,30 +779,14 @@ namespace NomadModManager
             if (_category != null && !present.Contains(_category)) _category = null;
             y += 46 * _s;
 
-            // How Nexus installs work here: in the Mods menu's own browser (a one-time download the first time).
+            // How Nexus installs work (as in Nomad Mod Downloader): the mod's page opens in the player's own web browser, and the file installs from their Downloads folder.
             {
                 var banner = new Rect(r.x, y, r.width, 70 * _s);
                 Fill(banner, Alpha(CAccent, 0.14f), 12 * _s);
-#if NEXUS_EDITION
                 Lbl(new Rect(banner.x + 18 * _s, banner.y + 10 * _s, banner.width - 290 * _s, banner.height - 20 * _s),
                     "Install opens the mod's Nexus page in your web browser. Download it there as usual, and the Mods menu installs it as soon as it's in your Downloads folder.", _wrapSmall);
                 if (Btn(new Rect(banner.xMax - 240 * _s, banner.y + 14 * _s, 222 * _s, 42 * _s), "Open Nexus Mods", false)) OpenNexusHere();
                 y += 84 * _s;
-            }
-            {
-#else
-                var ready = InGameBrowser.Installed;
-                var text = InGameBrowser.Fetching ? InGameBrowser.FetchStatus
-                    : ready ? "Install opens the mod's Nexus page right here. Sign in to Nexus once, press its download button, and the Mods menu installs the mod. No other app needed."
-                    : InGameBrowser.HasBase ? "There's a small update for the Mods menu's browser. It installs by itself the next time you press Install, or press Update the browser now."
-                    : "Install opens the mod's Nexus page right here, in the game: press Nexus's download button and the Mods menu installs it. The first time, the menu gets its browser (a one-time download, about 170 MB).";
-                Lbl(new Rect(banner.x + 18 * _s, banner.y + 10 * _s, banner.width - 290 * _s, banner.height - 20 * _s), text, _wrapSmall);
-                var br = new Rect(banner.xMax - 240 * _s, banner.y + 14 * _s, 222 * _s, 42 * _s);
-                if (InGameBrowser.Fetching) ProgressBar(br, InGameBrowser.FetchProgress);
-                else if (ready) { if (Btn(br, "Open Nexus here", false)) OpenNexusHere(); }
-                else if (Btn(br, InGameBrowser.HasBase ? "Update the browser" : "Get the browser", true)) _host.StartCoroutine(InGameBrowser.Fetch((ok, msg) => Toast(ok ? "The browser is ready: Install opens Nexus right here." : msg, ok)));
-                y += 84 * _s;
-#endif
             }
 
             var view = new Rect(r.x, y, r.width, r.yMax - y);
@@ -841,7 +825,7 @@ namespace NomadModManager
             var th = r.height - 24 * _s;
             var thumb = new Rect(r.x + 12 * _s, r.y + 12 * _s, Mathf.Min(th * 16f / 9f, r.width * 0.42f), th);
             Fill(thumb, CRow, 10 * _s);
-            var tex = Nexus.Thumb(_host, m.Thumb);
+            var tex = NexusApi.Thumb(_host, m.Thumb);
             if (tex != null) GUI.DrawTexture(thumb, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 10 * _s);
             else Lbl(thumb, string.IsNullOrEmpty(m.Thumb) ? "No picture" : "…", Center(_small, CMuted));
 
@@ -856,7 +840,7 @@ namespace NomadModManager
             if (entry != null && entry.UpdateAvailable && !entry.UpdateStaged)
             { if (Btn(new Rect(x, by, 112 * _s, 40 * _s), "Update", true)) UpdateMod(entry); }   // from wherever the newer version is
             else if (_cat.IsInstalled(m.Id)) StatusText(new Rect(x, by, 112 * _s, 40 * _s), "Installed", CGood);
-            else if (m.Id == Nexus.DownloaderModId) StatusText(new Rect(x, by, 112 * _s, 40 * _s), "Installed", CGood); // the app and this menu
+            else if (m.Id == NexusApi.DownloaderModId) StatusText(new Rect(x, by, 112 * _s, 40 * _s), "Installed", CGood); // the app and this menu
             else if (Btn(new Rect(x, by, 112 * _s, 40 * _s), "Install", true)) InstallFromNexus(m.Id);
             if (Btn(new Rect(x + 120 * _s, by, 108 * _s, 40 * _s), "Details", false)) OpenDetails(m);
             if (Hit(r)) OpenDetails(m); // the whole card opens the mod's page too
@@ -881,7 +865,7 @@ namespace NomadModManager
             _detailsLoading = m.Id;
             _hasFocus = false;
             var id = m.Id;
-            _host.StartCoroutine(Nexus.Details(id, (d, err) =>
+            _host.StartCoroutine(NexusApi.Details(id, (d, err) =>
             {
                 if (_detailsLoading != id) return;
                 _detailsLoading = 0;
@@ -892,16 +876,16 @@ namespace NomadModManager
                 {
                     _cat.SetNexusInfo(d.Mod.Id, d.Mod.Version, d.Mod.Author, d.Mod.Name, d.Mod.Summary);
                     var mods = d.Requirements.Where(q => q.ModId > 0).Select(q => q.ModId).ToList();
-                    if (mods.Count > 0) _host.StartCoroutine(Nexus.Lookup(mods, list => { foreach (var x in list) _cat.SetNexusInfo(x.Id, x.Version, x.Author, x.Name, x.Summary); }));
+                    if (mods.Count > 0) _host.StartCoroutine(NexusApi.Lookup(mods, list => { foreach (var x in list) _cat.SetNexusInfo(x.Id, x.Version, x.Author, x.Name, x.Summary); }));
                     // The same mod on the website: its pictures go on the Images tab too.
-                    _host.StartCoroutine(Community.Check(new int[0], list =>
+                    _host.StartCoroutine(SiteApi.Check(new int[0], list =>
                     {
                         var mirror = list.FirstOrDefault(x => x.NexusId == id);
                         if (mirror == null || _details != d) return;
-                        _host.StartCoroutine(Community.Details(mirror.Id, (sd, e2) =>
+                        _host.StartCoroutine(SiteApi.Details(mirror.Id, (sd, e2) =>
                         {
                             if (sd == null || _details != d) return;
-                            foreach (var im in sd.Images) Nexus.AddImage(d, im.Key, im.Value);
+                            foreach (var im in sd.Images) NexusApi.AddImage(d, im.Key, im.Value);
                         }));
                     }, new[] { id }));
                 }
@@ -932,7 +916,7 @@ namespace NomadModManager
             var leftW = Mathf.Min(r.width * 0.4f, 640 * _s);
             var pic = new Rect(r.x, top, leftW, leftW * 9f / 16f);
             Fill(pic, CRow, 12 * _s);
-            var tex = Nexus.Thumb(_host, d.Picture.Length > 0 ? d.Picture : m.Thumb);
+            var tex = NexusApi.Thumb(_host, d.Picture.Length > 0 ? d.Picture : m.Thumb);
             if (tex != null) GUI.DrawTexture(pic, tex, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 12 * _s);
             else Lbl(pic, string.IsNullOrEmpty(d.Picture) ? "No picture" : "Loading picture…", Center(_small, CMuted));
             if (d.Images.Count > 0 && Hit(pic)) { _nexusDetailTab = 1; _nexusViewer = 0; _scrollY = 0; }
@@ -948,7 +932,7 @@ namespace NomadModManager
             var missing = new List<int>();
             foreach (var q in d.Requirements.Take(8))
             {
-                var have = q.ModId > 0 && (_cat.IsInstalled(q.ModId) || q.ModId == Nexus.DownloaderModId);
+                var have = q.ModId > 0 && (_cat.IsInstalled(q.ModId) || q.ModId == NexusApi.DownloaderModId);
                 if (q.ModId > 0 && !have) missing.Add(q.ModId);
                 var row = new Rect(r.x, ly, leftW, 44 * _s);
                 Fill(row, CRow, 10 * _s);
@@ -977,7 +961,7 @@ namespace NomadModManager
             }
             var entry = _cat.Mods.FirstOrDefault(e => e.NexusId == m.Id);
             if (entry != null && entry.UpdateAvailable && !entry.UpdateStaged) { if (B("Update", true, 120)) UpdateMod(entry); }
-            else if (_cat.IsInstalled(m.Id) || m.Id == Nexus.DownloaderModId) StatusText(new Rect(bx, by, 130 * _s, 42 * _s), "Installed", CGood);
+            else if (_cat.IsInstalled(m.Id) || m.Id == NexusApi.DownloaderModId) StatusText(new Rect(bx, by, 130 * _s, 42 * _s), "Installed", CGood);
             else if (B(missing.Count > 0 ? "Install with requirements" : "Install", true, missing.Count > 0 ? 270 : 120))
             {
                 if (missing.Count > 0) InstallMany(missing.Concat(new[] { m.Id }).ToList(), "the mod and what it needs");
@@ -1024,7 +1008,7 @@ namespace NomadModManager
             }
             if (B("Report a bug", false, 160))
             {
-                Application.OpenURL($"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{m.Id}?tab=bugs");
+                Application.OpenURL($"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{m.Id}?tab=bugs");
                 Toast("Opened the mod's Bugs page on Nexus Mods: press Report a bug there (you need to be logged in to Nexus).", true);
             }
 
@@ -1042,7 +1026,7 @@ namespace NomadModManager
             {
                 // Nexus's API only shares the main picture, so the full gallery stays one click away.
                 if (Btn(new Rect(r.xMax - 190 * _s, ty, 190 * _s, 36 * _s), "More on Nexus", false))
-                    Application.OpenURL($"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{m.Id}?tab=images");
+                    Application.OpenURL($"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{m.Id}?tab=images");
                 DrawImages(new Rect(rx, ty + 48 * _s, rw, r.yMax - ty - 48 * _s), d.Images, ref _nexusViewer);
                 return;
             }
@@ -1079,8 +1063,8 @@ namespace NomadModManager
                     var text = FileText(f);
                     if (text.Length > 0) Lbl(new Rect(fr.x + 16 * _s, fr.y + 60 * _s, fr.width - 220 * _s, fr.height - 64 * _s), text, _wrapSmall);
                     var b = new Rect(fr.xMax - 196 * _s, fr.y + 12 * _s, 182 * _s, 40 * _s);
-                    if (Downloader.CanQueue) { if (Btn(b, "Install this one", f.IsCurrent)) InstallFile(m.Id, f.Id); }
-                    else if (f.IsCurrent && Btn(b, "Install", true)) InstallFromNexus(m.Id);
+                    // Any file installs the same way: its page opens in the player's browser, and it installs from Downloads.
+                    if (Btn(b, f.IsCurrent ? "Install" : "Install this one", f.IsCurrent)) InstallFile(m.Id, f.Id);
                 }
                 y += fileH[i] + 10 * _s;
             }
@@ -1115,12 +1099,12 @@ namespace NomadModManager
         /// <summary>Updates from wherever the newest version is: the website or Nexus, which may not be where it was installed from.</summary>
         private void UpdateMod(ModEntry m)
         {
-            if (m.UpdateFrom == Community.HostName)
+            if (m.UpdateFrom == SiteApi.HostName)
             {
                 var siteId = m.SiteId > 0 ? m.SiteId : m.AltSiteId;
                 if (siteId <= 0) return;
                 // Switching from the Nexus copy: the old copy goes once the website's is in, so there aren't two.
-                InstallFromSite(siteId, 0, m.Name, m.SiteId == 0 ? () => { Activity.Add($"Switched {m.Name} to {Community.HostName}"); RemoveOldCopy(m); } : (Action)null);
+                InstallFromSite(siteId, 0, m.Name, m.SiteId == 0 ? () => { Activity.Add($"Switched {m.Name} to {SiteApi.HostName}"); RemoveOldCopy(m); } : (Action)null);
             }
             else if (m.NexusId > 0) InstallFromNexus(m.NexusId); // the downloader replaces the old copy, wherever it came from
         }
@@ -1131,7 +1115,7 @@ namespace NomadModManager
         /// </summary>
         private void RemoveOldCopy(ModEntry m)
         {
-            var target = LoaderPaths.Plugins + "/" + Community.SafeName(m.Name);
+            var target = LoaderPaths.Plugins + "/" + ModInstaller.ModFolderName(m.Name);
             if (m.Rel.Equals(target, StringComparison.OrdinalIgnoreCase) || m.Rel.StartsWith(target + "/", StringComparison.OrdinalIgnoreCase)) return;
             _cat.Remove(m);
             _cat.ForgetVerdicts(); // the new copy may start now
@@ -1169,10 +1153,10 @@ namespace NomadModManager
             if (updates.Count > 0 && Btn(new Rect(fieldR.xMax + 10 * _s, y, 240 * _s, 42 * _s), $"Update all ({updates.Count})", true))
             {
                 // Each from wherever its newest version is.
-                foreach (var m in updates.Where(m => m.UpdateFrom == Community.HostName && m.SiteId == 0 && m.AltSiteId > 0))
+                foreach (var m in updates.Where(m => m.UpdateFrom == SiteApi.HostName && m.SiteId == 0 && m.AltSiteId > 0))
                 { var old = m; _afterSiteInstall[m.AltSiteId] = () => RemoveOldCopy(old); } // switching to the website's copy, once it's in
-                var site = updates.Where(m => m.UpdateFrom == Community.HostName).Select(m => m.SiteId > 0 ? m.SiteId : m.AltSiteId).Where(id => id > 0).ToList();
-                var nexus = updates.Where(m => m.UpdateFrom != Community.HostName && m.NexusId > 0).Select(m => m.NexusId).ToList();
+                var site = updates.Where(m => m.UpdateFrom == SiteApi.HostName).Select(m => m.SiteId > 0 ? m.SiteId : m.AltSiteId).Where(id => id > 0).ToList();
+                var nexus = updates.Where(m => m.UpdateFrom != SiteApi.HostName && m.NexusId > 0).Select(m => m.NexusId).ToList();
                 if (site.Count > 0) InstallSiteMany(site);
                 if (nexus.Count > 0) InstallMany(nexus, $"{nexus.Count} update(s)");
             }
@@ -1766,9 +1750,9 @@ namespace NomadModManager
             line2.Add(m.Category);
             if (m.UpdateAvailable && !m.UpdateStaged) line2.Add("v" + ModVersion.Clean(m.NexusVersion) + " on " + m.UpdateFrom);
             // The other site's version too, when the mod is on both.
-            var other = m.UpdateFrom == Community.HostName ? m.NexusLatest : m.SiteLatest;
+            var other = m.UpdateFrom == SiteApi.HostName ? m.NexusLatest : m.SiteLatest;
             if (m.SiteLatest.Length > 0 && m.NexusLatest.Length > 0 && !(m.UpdateAvailable && ModVersion.Same(other, m.NexusVersion)))
-                line2.Add(m.UpdateAvailable ? $"v{ModVersion.Clean(other)} on {(m.UpdateFrom == Community.HostName ? "Nexus" : Community.HostName)}"
+                line2.Add(m.UpdateAvailable ? $"v{ModVersion.Clean(other)} on {(m.UpdateFrom == SiteApi.HostName ? "Nexus" : SiteApi.HostName)}"
                                             : ModVersion.Same(m.SiteLatest, m.NexusLatest) ? "same version on both sites" : $"site v{ModVersion.Clean(m.SiteLatest)} · Nexus v{ModVersion.Clean(m.NexusLatest)}");
             if (xHover) { line2.Clear(); line2.Add("X: changes multiplayer, so every player needs it. In an online game it changes only back at the main menu"); }
             else if (m.UpdateStaged) line2.Add(m.LiveLater && !_cat.OnlineHold(m) ? (_host.AtMainMenu ? "updating…" : "press Reload to update") : m.LiveLater ? "updates back at the main menu (multiplayer mod)" : "update applies on restart");
@@ -1836,7 +1820,7 @@ namespace NomadModManager
                     if (B("Undo", false, 90)) _cat.UndoRemove(m);
                     break;
             }
-            if (m.UpdateAvailable && !m.UpdateStaged && m.State != ModState.WillRemove && B(Community.Busy == m.SiteId && m.SiteId > 0 ? "Updating…" : "Update", true, 110))
+            if (m.UpdateAvailable && !m.UpdateStaged && m.State != ModState.WillRemove && B(SiteInstaller.Busy == m.SiteId && m.SiteId > 0 ? "Updating…" : "Update", true, 110))
             { UpdateMod(m); }
             if (problem != null)
             {
@@ -1845,8 +1829,8 @@ namespace NomadModManager
                 if (B(open ? "Hide" : "Why?", false, 80)) { if (open) _expanded.Remove(m.Rel); else _expanded.Add(m.Rel); }
             }
             if (HasSettings(m) && m.State != ModState.WillRemove && B("Settings", false, 110)) OpenSettings(m);
-            if (m.SiteId > 0 && !Edition.Nexus && problem == null && B("Page", false, 84)) Application.OpenURL(Community.Site + "index.php?p=mod&id=" + m.SiteId);
-            else if (m.NexusId > 0 && problem == null && B("Page", false, 84)) Application.OpenURL($"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{m.NexusId}");
+            if (m.SiteId > 0 && !Edition.Nexus && problem == null && B("Page", false, 84)) Application.OpenURL(SiteApi.Site + "index.php?p=mod&id=" + m.SiteId);
+            else if (m.NexusId > 0 && problem == null && B("Page", false, 84)) Application.OpenURL($"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{m.NexusId}");
         }
 
         /// <summary>The one-click fix for a startup problem, if there is one.</summary>
@@ -1871,7 +1855,7 @@ namespace NomadModManager
                     return StartupLog.UnityCompatInstalled ? ("Restart", (Action)Restarter.Restart) : ("Fix it", (Action)OpenCheck);
                 case ProblemKind.Error:
                     if (m.UpdateAvailable) return (null, null); // Update is already there
-                    return m.NexusId > 0 ? ("Check page", (Action)(() => Application.OpenURL($"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{m.NexusId}?tab=posts")))
+                    return m.NexusId > 0 ? ("Check page", (Action)(() => Application.OpenURL($"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{m.NexusId}?tab=posts")))
                                          : ("Open log", (Action)(() => OpenFolder(StartupLog.LogPath)));
             }
             return (null, null);

@@ -272,7 +272,7 @@ namespace NomadModManager
 
             var list = new List<ModEntry>();
             if (!Directory.Exists(Paths.PluginPath)) { Mods = list; return; }
-            var fromSite = Community.Installed();
+            var fromSite = Manifest.Site();
 
             foreach (var entry in Directory.GetFileSystemEntries(Paths.PluginPath))
             {
@@ -325,25 +325,25 @@ namespace NomadModManager
 
                 // The Nexus edition can't reach the website, so mods installed there by the website edition are treated like
                 // any other mod (matched to Nexus for updates). Their website records stay, for switching back.
-                var site = Edition.Nexus ? null : Community.OwnerOf(fromSite, m.Rel);
+                var site = Edition.Nexus ? null : Manifest.OwnerOf(fromSite, m.Rel);
                 if (site != null)
                 {
                     // Installed from the community website: updates come from there.
-                    m.SiteId = site.Id; m.SiteVersionId = site.VersionId; m.UpdateFrom = Community.HostName;
+                    m.SiteId = site.SiteId; m.SiteVersionId = site.SiteVersionId; m.UpdateFrom = SiteApi.HostName;
                     m.SiteInstalledVersion = site.Version ?? "";
                     if (m.Version.Length == 0) m.Version = site.Version;
                     if (site.Author.Length > 0) m.Author = site.Author;
-                    if (_site.TryGetValue(site.Id, out var latest))
+                    if (_site.TryGetValue(site.SiteId, out var latest))
                     {
                         m.SiteLatestId = latest.VersionId;
                         m.NexusVersion = latest.Version;
                         m.Summary = latest.Summary;
-                        m.UpdateAvailable = Community.SiteNewer(latest.VersionId, latest.Version, site.VersionId, m.Version);
+                        m.UpdateAvailable = SiteApi.SiteNewer(latest.VersionId, latest.Version, site.SiteVersionId, m.Version);
                     }
                 }
                 else MatchDownloader(m);
                 if (m.SiteId == 0 && m.NexusId == 0 && _byName.TryGetValue(NameKey(m.Name), out var byName)) m.NexusId = byName;
-                if (m.IsSelf && m.NexusId == 0) m.NexusId = Nexus.DownloaderModId; // the Mods menu's Nexus page
+                if (m.IsSelf && m.NexusId == 0) m.NexusId = NexusApi.DownloaderModId; // the Mods menu's Nexus page
                 if (m.SiteId == 0 && m.NexusId > 0 && _nexus.TryGetValue(m.NexusId, out var nx))
                 {
                     m.NexusVersion = nx.Version;
@@ -569,6 +569,15 @@ namespace NomadModManager
             {
                 if (m.IsFolder) Directory.Delete(m.Full, true);
                 foreach (var f in new[] { m.Full, m.Full + Pending.OffSuffix }) if (File.Exists(f)) File.Delete(f);
+                // Installed by the menu: the files it replaced come back and its record goes (Core/ModInstaller.cs).
+                try
+                {
+                    var owner = Manifest.OwnerOf(Manifest.All(), m.Rel);
+                    if (owner != null && owner.Files.All(f => f.Equals(m.Rel, StringComparison.OrdinalIgnoreCase) || f.StartsWith(m.Rel + "/", StringComparison.OrdinalIgnoreCase)))
+                        ModInstaller.Forget(owner);
+                    else Manifest.Reconcile();
+                }
+                catch { }
                 Toast?.Invoke($"Removed {m.Name}.", true);
             }
             catch { Pending.Add(GameRoot, "remove", m.Rel); Toast?.Invoke($"{m.Name} is removed when you restart.", true); }
@@ -904,7 +913,7 @@ namespace NomadModManager
                 else _appManifest = null;
             }
             catch { _appManifest = null; }
-            foreach (var m in Community.NexusInstalled()) all.Add(m);
+            foreach (var m in Manifest.NexusJson()) all.Add(m);
             _downloaderManifest = all.Count > 0 ? all : null;
         }
 
@@ -1022,7 +1031,7 @@ namespace NomadModManager
             // What's installed: the higher of the DLL's own number and the version it was installed as (authors don't
             // always change the DLL's number), so an update is only offered for a version higher than that.
             var have = ModVersion.IsNewer(m.SiteInstalledVersion, m.Version) ? m.SiteInstalledVersion : m.Version;
-            var siteNewer = siteMod != null && (m.SiteId > 0 ? Community.SiteNewer(siteMod.VersionId, siteMod.Version, m.SiteVersionId, have)
+            var siteNewer = siteMod != null && (m.SiteId > 0 ? SiteApi.SiteNewer(siteMod.VersionId, siteMod.Version, m.SiteVersionId, have)
                                                              : ModVersion.IsNewer(siteMod.Version, have));
             var nexusNewer = m.NexusLatest.Length > 0 && ModVersion.IsNewer(m.NexusLatest, have);
             if (siteNewer && nexusNewer)
@@ -1036,7 +1045,7 @@ namespace NomadModManager
             {
                 m.UpdateAvailable = true;
                 m.NexusVersion = siteMod.Version;
-                m.UpdateFrom = Community.HostName;
+                m.UpdateFrom = SiteApi.HostName;
                 m.UpdateFromOther = !installedFromSite;
                 m.SiteLatestId = siteMod.VersionId;
             }

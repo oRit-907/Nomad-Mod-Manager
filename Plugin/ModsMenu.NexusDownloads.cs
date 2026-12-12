@@ -1,4 +1,3 @@
-#if NEXUS_EDITION
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -10,7 +9,7 @@ using UnityEngine;
 namespace NomadModManager
 {
     /// <summary>
-    /// The Nexus edition's Nexus installs. The menu never downloads anything itself: Install opens the mod's file page on
+    /// Nexus installs, in both editions (as in Nomad Mod Downloader). The menu never downloads them itself: Install opens the mod's file page on
     /// Nexus Mods in the player's own web browser, the player downloads it there as usual (Slow download, or Fast
     /// download for Premium members), and the menu watches their Downloads folder. When a new .zip or .dll has finished
     /// downloading there, the menu installs it, and the next mod in the list opens. The player's downloaded file is left
@@ -33,81 +32,7 @@ namespace NomadModManager
         private readonly HashSet<string> _handled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _wrongType = new List<string>();
 
-        /// <summary>
-        /// Every folder the player's web browsers save downloads to: the DownloadsFolder setting, the download folder set in
-        /// Opera, Opera GX, Chrome, Edge, Brave, Vivaldi and Firefox, and Windows' own Downloads folder (which can be moved,
-        /// e.g. to E:\Downloads). Looked up again each time a mod opens, so a changed browser setting counts.
-        /// </summary>
         private List<string> _watchDirs = new List<string>();
-
-        private static List<string> FindDownloadDirs()
-        {
-            var dirs = new List<string>();
-            void Add(string d)
-            {
-                try
-                {
-                    d = Environment.ExpandEnvironmentVariables((d ?? "").Trim().Trim('"'));
-                    if (d.Length > 0 && Directory.Exists(d) && !dirs.Any(x => string.Equals(x.TrimEnd('\\', '/'), d.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))) dirs.Add(d);
-                }
-                catch { }
-            }
-            Add(ModManagerPlugin.I?.DownloadsFolder?.Value);
-            var roaming = Environment.GetEnvironmentVariable("APPDATA") ?? "";
-            var local = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
-            // Chromium browsers keep it in their Preferences file: "download": { "default_directory": "..." }
-            foreach (var pref in new[]
-            {
-                Path.Combine(roaming, @"Opera Software\Opera Stable\Preferences"),
-                Path.Combine(roaming, @"Opera Software\Opera Stable\Default\Preferences"),
-                Path.Combine(roaming, @"Opera Software\Opera GX Stable\Preferences"),
-                Path.Combine(roaming, @"Opera Software\Opera GX Stable\Default\Preferences"),
-                Path.Combine(local, @"Google\Chrome\User Data\Default\Preferences"),
-                Path.Combine(local, @"Microsoft\Edge\User Data\Default\Preferences"),
-                Path.Combine(local, @"BraveSoftware\Brave-Browser\User Data\Default\Preferences"),
-                Path.Combine(local, @"Vivaldi\User Data\Default\Preferences"),
-            })
-            {
-                try
-                {
-                    if (!File.Exists(pref)) continue;
-                    var j = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(pref));
-                    Add((string)j.SelectToken("download.default_directory"));
-                    Add((string)j.SelectToken("savefile.default_directory"));
-                }
-                catch { }
-            }
-            // Firefox: user_pref("browser.download.dir", "...") in each profile's prefs.js
-            try
-            {
-                var profiles = Path.Combine(roaming, @"Mozilla\Firefox\Profiles");
-                if (Directory.Exists(profiles))
-                    foreach (var prof in Directory.GetDirectories(profiles))
-                    {
-                        var js = Path.Combine(prof, "prefs.js");
-                        if (!File.Exists(js)) continue;
-                        foreach (var line in GameFile.ReadAllLines(js))
-                        {
-                            if (line.IndexOf("\"browser.download.dir\"", StringComparison.Ordinal) < 0) continue;
-                            var parts = line.Split('"');
-                            if (parts.Length >= 4) Add(parts[3].Replace("\\\\", "\\"));
-                        }
-                    }
-            }
-            catch { }
-            // Windows' Downloads folder, wherever it was moved to
-            try
-            {
-                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"))
-                    Add(k?.GetValue("{374DE290-123F-4565-9164-39C4925E467B}", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) as string);
-                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders"))
-                    Add(k?.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") as string);
-            }
-            catch { }
-            var home = Environment.GetEnvironmentVariable("USERPROFILE") ?? "";
-            if (home.Length > 0) Add(Path.Combine(home, "Downloads"));
-            return dirs;
-        }
 
         private string WatchedText => _watchDirs.Count == 0 ? "your Downloads folder" : string.Join(" and ", _watchDirs.ToArray());
 
@@ -132,12 +57,12 @@ namespace NomadModManager
         private void OpenNexusHere()
         {
             Unminimize();
-            Application.OpenURL($"https://www.nexusmods.com/games/{Nexus.GameDomain}/mods");
+            Application.OpenURL($"https://www.nexusmods.com/games/{NexusApi.GameDomain}/mods");
             Toast("Opened Nexus Mods in your web browser. Press Install on a mod here and the Mods menu installs what you download.", true);
         }
 
         private static string NexusFilesUrl(int modId, int fileId) =>
-            $"https://www.nexusmods.com/{Nexus.GameDomain}/mods/{modId}?tab=files" + (fileId > 0 ? "&file_id=" + fileId : "");
+            $"https://www.nexusmods.com/{NexusApi.GameDomain}/mods/{modId}?tab=files" + (fileId > 0 ? "&file_id=" + fileId : "");
 
         private void NextInBrowser()
         {
@@ -155,7 +80,7 @@ namespace NomadModManager
             {
                 _browserStatus = "Finding the newest file…"; _browserStatusGood = true;
                 var files = new List<NexusFileInfo>();
-                yield return Nexus.Files(modId, l => files = l);   // newest first
+                yield return NexusApi.Files(modId, l => files = l);   // newest first
                 if (_browserNow.ModId != modId || !_browserOpen) yield break;
                 var f = files.FirstOrDefault(x => x.Category == "MAIN") ?? files.FirstOrDefault(x => x.Category != "ARCHIVED" && x.Category != "OLD_VERSION") ?? files.FirstOrDefault();
                 if (f != null) _browserNow = (modId, f.Id);
@@ -171,7 +96,7 @@ namespace NomadModManager
         private void StartWatching()
         {
             _watchSince = DateTime.Now.AddSeconds(-5);
-            _watchDirs = FindDownloadDirs();
+            _watchDirs = DownloadWatch.Folders();
             _scan.Start(_watchDirs, _watchSince);
             ModManagerPlugin.Log.LogInfo("Waiting for a Nexus download in: " + (_watchDirs.Count > 0 ? string.Join(", ", _watchDirs.ToArray()) : "(no Downloads folder found)"));
             _seenSize.Clear();
@@ -199,7 +124,7 @@ namespace NomadModManager
 
         private bool BrowserDismiss() => false;
 
-        private readonly DownloadsScan _scan = new DownloadsScan();
+        private readonly DownloadWatch _scan = new DownloadWatch();
         private int _scanSeen;
 
         /// <summary>Every frame while the panel shows: acts on the background scan's newest snapshot (no disk work here).</summary>
@@ -236,9 +161,9 @@ namespace NomadModManager
                 var original = Path.GetFileName(path);
                 _browserStatus = "Installing " + original + "…"; _browserStatusGood = true;
                 string name = "", author = "", modVersion = "";
-                yield return Nexus.Info(modId, (n, a, v) => { name = n; author = a; modVersion = v; });
+                yield return NexusApi.Info(modId, (n, a, v) => { name = n; author = a; modVersion = v; });
                 var files = new List<NexusFileInfo>();
-                yield return Nexus.Files(modId, l => files = l);
+                yield return NexusApi.Files(modId, l => files = l);
                 var stem = Path.GetFileNameWithoutExtension(original).ToLowerInvariant();
                 // Nexus names downloads "<file name>-<mod id>-<version>-<timestamp>": match on the file's own name first
                 var file = files.FirstOrDefault(f => f.FileName.Length > 0 && stem.StartsWith(Path.GetFileNameWithoutExtension(f.FileName).ToLowerInvariant()))
@@ -247,12 +172,18 @@ namespace NomadModManager
                 if (name.Length == 0) name = _browserName;
                 var version = file != null && file.Version.Length > 0 ? file.Version : modVersion;
 
-                bool staged; string error = null;
-                try { staged = Community.InstallNexusFile(path, modId, file?.Id ?? fileId, name, author, version, original); }
-                catch (Exception ex) { staged = false; error = ex.Message; ModManagerPlugin.Log.LogWarning("Installing " + name + " from " + path + ": " + ex); }
+                bool staged = false; string error = null;
+                // Unpacked and placed away from the game's thread, like website installs (a big mod would freeze the game).
+                var fid = file?.Id ?? fileId;
+                var job = System.Threading.Tasks.Task.Run(() => ModInstaller.InstallNexusFile(path, modId, fid, name, author, version, original));
+                while (!job.IsCompleted) yield return null;
+                try { staged = job.GetAwaiter().GetResult(); }
+                catch (Exception ex) { error = ex.Message; ModManagerPlugin.Log.LogWarning("Installing " + name + " from " + path + ": " + ex); }
+                ModCatalog.ForgetFiles();
                 _cat.RefreshNow();
                 if (error != null) { _browserStatus = $"Couldn't install {name}: {error}"; _browserStatusGood = false; yield break; }
 
+                Activity.Add($"Installed {name} v{version} from Nexus Mods");
                 _browserDone++;
                 var msg = $"{name} v{version.TrimStart('v', 'V')} is installed" + (staged ? " — it replaces files in use, so it switches over when you restart." : ".");
                 Toast(msg, true);
@@ -316,4 +247,3 @@ namespace NomadModManager
         }
     }
 }
-#endif

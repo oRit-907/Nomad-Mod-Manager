@@ -75,7 +75,7 @@ namespace NomadModManager
 
         private static bool SameSite(string url)
         {
-            try { return new Uri(url).Host.Equals(Community.HostName, StringComparison.OrdinalIgnoreCase); } catch { return false; }
+            try { return new Uri(url).Host.Equals(SiteApi.HostName, StringComparison.OrdinalIgnoreCase); } catch { return false; }
         }
 
         internal static IEnumerator Post(string what, Dictionary<string, string> form, Action<JObject, long> done)
@@ -84,13 +84,13 @@ namespace NomadModManager
             var body = string.Join("&", form.Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value ?? "")).ToArray());
             for (var attempt = 0; attempt < 2; attempt++)
             {
-                using (var req = new UnityWebRequest(Community.Site + "index.php?p=api&do=" + what, "POST", new DownloadHandlerBuffer(), new UploadHandlerRaw(Encoding.UTF8.GetBytes(body))))
+                using (var req = new UnityWebRequest(SiteApi.Site + "index.php?p=api&do=" + what, "POST", new DownloadHandlerBuffer(), new UploadHandlerRaw(Encoding.UTF8.GetBytes(body))))
                 {
                     req.SetRequestHeader("Content-Type", "application/x-www-form-urlencoded");
                     if (Has) req.SetRequestHeader("X-Nomad-Key", Key);
                     req.timeout = 20;
                     yield return req.SendWebRequest();
-                    if (req.responseCode == 0 && attempt == 0 && Community.TryHttpFallback()) continue;
+                    if (req.responseCode == 0 && attempt == 0 && SiteApi.TryHttpFallback()) continue;
                     JObject j = null;
                     try { j = JObject.Parse(req.downloadHandler.text); } catch { }
                     done(j, req.responseCode);
@@ -100,7 +100,7 @@ namespace NomadModManager
         }
 
         private static string Err(JObject j, long code, string fallback) =>
-            (string)j?["error"] ?? (code == 0 ? "Couldn't reach " + Community.HostName + "." : fallback);
+            (string)j?["error"] ?? (code == 0 ? "Couldn't reach " + SiteApi.HostName + "." : fallback);
 
         /// <summary>Waiting for the player to press Connect on the website (the code shown in the menu), or null.</summary>
         public static string PairCode;
@@ -120,7 +120,7 @@ namespace NomadModManager
                 JObject j = null; long code = 0;
                 yield return Post("account.pair", new Dictionary<string, string>(), (x, c) => { j = x; code = c; });
                 var url = (string)j?["url"] ?? ""; var pc = (string)j?["code"] ?? ""; var secret = (string)j?["secret"] ?? "";
-                if (code != 200 || !url.StartsWith(Community.Site, StringComparison.OrdinalIgnoreCase) || pc.Length == 0 || secret.Length == 0)
+                if (code != 200 || !url.StartsWith(SiteApi.Site, StringComparison.OrdinalIgnoreCase) || pc.Length == 0 || secret.Length == 0)
                 { done(false, Err(j, code, "Couldn't start signing in.")); yield break; }
                 PairCode = pc;
                 Application.OpenURL(url);
@@ -166,14 +166,14 @@ namespace NomadModManager
         public static IEnumerator OpenSignedIn(string page, Action<bool, string> done)
         {
             if (Edition.Nexus) { done(false, ""); yield break; }
-            if (!Has) { Application.OpenURL(Community.Site + page.TrimStart('/')); done(true, ""); yield break; }
+            if (!Has) { Application.OpenURL(SiteApi.Site + page.TrimStart('/')); done(true, ""); yield break; }
             JObject j = null; long code = 0;
             yield return Post("account.login", new Dictionary<string, string> { ["next"] = page }, (x, c) => { j = x; code = c; });
             var url = (string)j?["url"] ?? "";
             if (code != 200 || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !SameSite(url)) { done(false, Err(j, code, "Couldn't sign in to the site.")); yield break; }
             Application.OpenURL(url);
             if (page.StartsWith("/notifications")) Notifications = 0;
-            done(true, "Opened " + Community.HostName + " in your browser, signed in as " + Name + ".");
+            done(true, "Opened " + SiteApi.HostName + " in your browser, signed in as " + Name + ".");
         }
 
         /// <summary>Endorses or un-endorses a website mod.</summary>
