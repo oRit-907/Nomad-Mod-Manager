@@ -1,7 +1,8 @@
 # Nomad Mod Manager (in-game Mods menu)
 
-A BepInEx 5 plugin for Nomad Drive by AkoRit that adds a **Mods** button to the main menu and pause menu: find, install,
-update and switch mods on and off without a restart, and play online without getting kicked.
+A BepInEx 5 plugin for Nomad Drive by AkoRit that adds a **Mods** button to the main menu and pause menu: manage the mods
+you have (switch them on and off without a restart, change their settings, fix problems, profiles) and play online without
+getting kicked. **Since 2.0.0 it's a manager, not an installer**: mods are got with Nomad Mod Downloader, Vortex or by hand.
 This repo has all of the Mods menu: its source (`Plugin/`, `Patcher/`, `Shared/`, `Lang/`) and its releases. (`NomadBrowser/`
 is the in-game browser the website edition used until 1.19.0; it isn't used any more.) (It used to live in the
 NomadModDownloader repo, which is no longer online.)
@@ -12,15 +13,14 @@ NomadModDownloader repo, which is no longer online.)
 |---|---|---|
 | Where | [nomaddrivemods.online/mod/1](https://nomaddrivemods.online/mod/1) | [Nexus Mods](https://www.nexusmods.com/nomaddrive/mods/51) |
 | Build | `dotnet build Plugin -c Release` | `dotnet build Plugin -c Release -p:NexusEdition=true` |
-| Mods from | the website (Browse mods, packs, Subscribe) and Nexus | Nexus only (Browse mods) |
-| Nexus installs | in your own web browser: the menu installs the file from your Downloads folder (.zip, .7z, .rar, .dll) | the same |
-| Updates | updates itself from the website | never updates itself; shows Nexus updates |
+| Pages | the same in both (2.0.0): Installed, My mods, Profiles, Multiplayer, Changes, Activity, Settings | the same |
+| Updates | updates itself from the website (its own row in Installed) | never updates itself |
 
-**How it's laid out (1.19.0):** like Nomad Mod Downloader. `Plugin/Core/` holds what doesn't draw anything:
-`Catalog.cs` (SiteApi: the website's API), `NexusApi.cs`, `DownloadWatch.cs` (the player's Downloads folders),
-`ModInstaller.cs` (InstalledMod, Manifest over community.json and nexus.json, InstallPlan, Analyze, Install, Uninstall),
-`SiteInstaller.cs` (website downloads and subscriptions), `MiniZip.cs` and `Unpack.cs`. The `ModsMenu.*` files are the pages.
-| Internet | the website, GitHub, Nexus | Nexus Mods only |
+**How it's laid out (2.0.0):** `Plugin/Core/` holds what doesn't draw anything: `Catalog.cs` (SiteApi: the website's API,
+used for the menu's own update and for My mods), `NexusApi.cs` (GraphQL for My mods), `ModInstaller.cs` (InstalledMod,
+Manifest over community.json and nexus.json, Uninstall, and the install path the menu's own update uses),
+`SiteInstaller.cs` (the menu's own update), `MiniZip.cs` and `Unpack.cs`. The `ModsMenu.*` files are the pages.
+Browse mods, Mod packs, Nexus mods, mod pages, subscriptions and the Downloads-folder watch were removed in 2.0.0.
 
 Everything that differs is behind `Edition.Nexus` / `#if NEXUS_EDITION` (see `Plugin/Edition.cs`).
 The Nexus zip (built by `bash nexus/build.sh`, see [`nexus/README.md`](nexus/README.md)) also carries BepInEx 6
@@ -45,7 +45,6 @@ Unzip `NomadModManager-<version>-BepInEx5.zip` into the Nomad Drive folder (it c
 |---|---|
 | `NomadModManager.dll` | `BepInEx\plugins\NomadModManager\` |
 | `NomadModManager.ModFiles.dll` | `BepInEx\patchers\` (applies queued changes at launch) |
-| `libwebp.dll`, `libsharpyuv.dll` | `BepInEx\plugins\NomadModManager\data\native\` (decodes mod pictures, which are often WebP) |
 
 ## Mod authors
 
@@ -55,11 +54,9 @@ The menu checks a new DLL before starting it without a restart. To decide for yo
 [assembly: System.Reflection.AssemblyMetadata("NomadHotLoad", "true")]   // or "false" to always ask for a restart
 ```
 
-## What it does (1.1.0)
+## What it does (2.0.0)
 
-- **Browse mods** by category and sort. Open a mod for its full page: picture, description, every file and version
-  with changelogs, and its requirements (install them together with "Install with requirements").
-- **Installed**, grouped by author, with a search box and **Update all**. Mods that didn't start say why (missing or
+- **Installed**, grouped by author, with a search box: switch on and off, Remove, Settings, Page. Mods that didn't start say why (missing or
   switched-off requirements, conflicts, a newer copy, Unity code the game left out, errors) with a one-click fix.
 - **Settings** for each mod: switches, choices, numbers (with a drag bar when the mod gives a range), text and key
   rebinding. Running mods take changes right away; the rest read them from their config file at their next start.
@@ -68,8 +65,8 @@ The menu checks a new DLL before starting it without a restart. To decide for yo
 - Opens from the **Mods** button on the main menu and in the pause (Esc) menu. An optional hotkey (`Hotkey` in the config) opens it anywhere.
   Works with a **controller**: d-pad/stick to move, A to press, B back, LB/RB to switch pages, right stick to scroll.
 
-Installs, updates and specific versions are handed to Nomad Mod Downloader (2.6.8 or newer for several at once and
-for specific versions).
+The menu doesn't install or update other mods (2.0.0). Match host switches mods on and off and lists what's still
+needed; a profile's missing mods are listed. A missing requirement's fix opens a Nexus search in the web browser.
 
 ## BepInEx 5 only
 
@@ -90,10 +87,8 @@ dotnet build Patcher -c Release -o out/Patcher     # BepInEx 5
 dotnet build Plugin -c Release -o out/Plugin
 ```
 
-The zip holds `BepInEx/plugins/NomadModManager/NomadModManager.dll`, `BepInEx/patchers/NomadModManager.ModFiles.dll`
-and `BepInEx/plugins/NomadModManager/data/native/` (libwebp) from the build.
-
-libwebp and libsharpyuv are Google's official builds (BSD 3-Clause), from the `Imazen.WebP.NativeRuntime.win-x64` 1.6.1 package.
+The zip holds `BepInEx/plugins/NomadModManager/NomadModManager.dll` and `BepInEx/patchers/NomadModManager.ModFiles.dll`
+from the build. (libwebp went in 2.0.0 with the mod pictures.)
 
 ## New in 1.2.0
 

@@ -20,7 +20,7 @@ namespace NomadModManager
     public class ModManagerPlugin : BaseUnityPlugin
     {
         public const string Guid = "akorit.nomadmodmanager";
-        public const string Version = "1.19.0";
+        public const string Version = "2.0.0";
 
         internal static ModManagerPlugin I;
         internal static ManualLogSource Log;
@@ -159,20 +159,11 @@ namespace NomadModManager
             DiscordImage = Config.Bind("Discord", "PictureKey", "logo",
                 "Advanced: the name of the picture (uploaded to the Discord application's Rich Presence art) shown next to the game. Empty: none.");
             Application.quitting += OnQuitting;
-            // Sign in with Nexus stays hidden until Nexus registers the app (NexusAccount.ClientIdBuiltIn); a test build
-            // (-p:TestKey=true) can set a client id in the config.
-#if NEXUS_TESTKEY
-            NexusClientId = Config.Bind("Nexus", "SignInClientId", "", "Test builds only: the OAuth client id Nexus Mods gave the Mods menu.");
-#endif
-            NexusAccount.Load();
             EditionSwitch.Check();
-            // Nexus mods (both editions, as in Nomad Mod Downloader): the player downloads them in their own web browser.
-            DownloadsFolder = Config.Bind("Nexus", "DownloadsFolder", "",
-                "Where your web browser saves downloads, if it isn't your usual Downloads folder. The Mods menu installs a Nexus mod once its file appears there.");
             if (!Edition.Nexus)
             {
                 CommunitySite = Config.Bind("Community", "Website", SiteApi.DefaultSite,
-                    "The Nomad Drive Mods community website the Browse mods page reads from. Its mods install straight from the game.");
+                    "The Nomad Drive Mods community website: where the Mods menu checks for its own updates and links mod pages to.");
                 SetSite();
                 CommunitySite.SettingChanged += (_, __) => SetSite();
             }
@@ -185,8 +176,6 @@ namespace NomadModManager
         internal ConfigEntry<bool> DiscordOn, DiscordShowMods, DiscordShowGame, DiscordButtons;
         internal ConfigEntry<bool> BackupsOn;
         internal ConfigEntry<int> BackupsKept, BackupsMaxMb;
-        internal static ConfigEntry<string> NexusClientId;
-        internal ConfigEntry<string> DownloadsFolder;
         internal ConfigEntry<string> CommunitySite;
 
         private void SetSite()
@@ -296,7 +285,6 @@ namespace NomadModManager
             try { SafeJoin.Tick(); } catch { }
             try { Lang.Update(Language.Value); } catch { }
             try { DiscordPresence.Tick(Catalog); } catch (Exception e) { if (!_discordWarned) { _discordWarned = true; Logger.LogWarning("Discord: " + e.Message); } }
-            try { Menu.MinimizedTick(); } catch (Exception e) { Logger.LogWarning("Minimized browser: " + e.Message); }
             try { Menu.Tick(_openKey, OpenWithController.Value); }
             catch (Exception e) { Logger.LogWarning("Mods menu input: " + e.Message); }
         }
@@ -304,12 +292,12 @@ namespace NomadModManager
         private bool _discordWarned;
         private MenuGui _gui;
 
-        /// <summary>Something of the menu is on screen: the menu, its messages or warm-up, the minimized browser card,
+        /// <summary>Something of the menu is on screen: the menu, its messages or warm-up,
         /// the Mods buttons (main and pause menus) or the lobby list's filter bar.</summary>
         private bool GuiNeeded()
         {
             if (Menu == null) return true;
-            if (Menu.IsOpen || Menu.DrawsWhileClosed || Menu.MinimizedCardUp || AtMainMenu) return true;
+            if (Menu.IsOpen || Menu.DrawsWhileClosed || AtMainMenu) return true;
             if (PauseMenu != null && PauseMenu.isActiveAndEnabled) return true;
             return LobbyFilter.Panel != null && LobbyFilter.Panel.isActiveAndEnabled;
         }

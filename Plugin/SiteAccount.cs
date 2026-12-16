@@ -52,8 +52,6 @@ namespace NomadModManager
             catch (Exception e) { ModManagerPlugin.Log?.LogWarning("Couldn't save account.json: " + e.Message); }
         }
 
-        public static void Decline() { Load(); Declined = true; Save(); }
-
         /// <summary>The player's Steam name, from the game's own Steam library (Facepunch.Steamworks), or "".</summary>
         public static string SteamName()
         {
@@ -105,51 +103,6 @@ namespace NomadModManager
         /// <summary>Waiting for the player to press Connect on the website (the code shown in the menu), or null.</summary>
         public static string PairCode;
 
-        /// <summary>
-        /// Signs in to the player's own website account: the site gives a code and opens in the browser, where they log
-        /// in or make an account themselves (password or Steam) and press Connect; then the menu picks up the key.
-        /// The menu never makes an account and the password never goes through the game.
-        /// </summary>
-        public static IEnumerator SignIn(Action<bool, string> done)
-        {
-            if (Edition.Nexus) { done(false, "No website account in the Nexus edition of the Mods menu."); yield break; }
-            if (Busy) yield break;
-            Busy = true;
-            try
-            {
-                JObject j = null; long code = 0;
-                yield return Post("account.pair", new Dictionary<string, string>(), (x, c) => { j = x; code = c; });
-                var url = (string)j?["url"] ?? ""; var pc = (string)j?["code"] ?? ""; var secret = (string)j?["secret"] ?? "";
-                if (code != 200 || !url.StartsWith(SiteApi.Site, StringComparison.OrdinalIgnoreCase) || pc.Length == 0 || secret.Length == 0)
-                { done(false, Err(j, code, "Couldn't start signing in.")); yield break; }
-                PairCode = pc;
-                Application.OpenURL(url);
-                var until = Time.realtimeSinceStartup + 600f;
-                while (Time.realtimeSinceStartup < until && PairCode != null)
-                {
-                    yield return new WaitForSecondsRealtime(2.5f);
-                    if (PairCode == null) break; // cancelled
-                    yield return Post("account.pair.check", new Dictionary<string, string> { ["code"] = pc, ["secret"] = secret }, (x, c) => { j = x; code = c; });
-                    var status = (string)j?["status"] ?? "";
-                    if (status == "expired") break;
-                    if (status != "done") continue;
-                    var key = (string)j["key"] ?? "";
-                    if (key.Length != 64) break;
-                    Key = key; Name = (string)j["name"] ?? ""; Id = (int?)j["id"] ?? 0; Declined = false; Checked = false;
-                    Save();
-                    PairCode = null;
-                    done(true, $"Signed in as “{Name}”. Mods you install here now count as yours, and the site tells you when they update.");
-                    yield break;
-                }
-                var cancelled = PairCode == null;
-                PairCode = null;
-                if (!cancelled) done(false, "Signing in timed out. Press Sign in to try again.");
-            }
-            finally { Busy = false; }
-        }
-
-        public static void CancelSignIn() => PairCode = null;
-
         /// <summary>Checks the account is still there and how many notifications are waiting.</summary>
         public static IEnumerator Refresh()
         {
@@ -176,22 +129,5 @@ namespace NomadModManager
             done(true, "Opened " + SiteApi.HostName + " in your browser, signed in as " + Name + ".");
         }
 
-        /// <summary>Endorses or un-endorses a website mod.</summary>
-        /// <summary>Subscribes to a mod on the website (it then installs and stays updated by itself), or ends it.</summary>
-        public static IEnumerator Subscribe(int modId, bool on, Action<bool, bool, string> done)
-        {
-            JObject j = null; long code = 0;
-            yield return Post("account.subscribe", new Dictionary<string, string> { ["id"] = modId.ToString(), ["on"] = on ? "1" : "0" }, (x, c) => { j = x; code = c; });
-            if (code != 200 || j == null) { done(false, false, Err(j, code, "Couldn't change the subscription.")); yield break; }
-            done(true, (bool?)j["subscribed"] ?? on, "");
-        }
-
-        public static IEnumerator Endorse(int modId, bool on, Action<bool, bool, int, string> done)
-        {
-            JObject j = null; long code = 0;
-            yield return Post("endorse", new Dictionary<string, string> { ["id"] = modId.ToString(), ["on"] = on ? "1" : "0" }, (x, c) => { j = x; code = c; });
-            if (code != 200 || j == null) { done(false, false, 0, Err(j, code, "Couldn't endorse the mod.")); yield break; }
-            done(true, (bool?)j["endorsed"] ?? on, (int?)j["endorsements"] ?? 0, "");
-        }
     }
 }

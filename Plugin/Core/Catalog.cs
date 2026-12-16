@@ -92,7 +92,6 @@ namespace NomadModManager
         }
 
         public const string DefaultSite = "https://nomaddrivemods.online/";
-        public static readonly string[] SortNames = { "Updated", "Newest", "Popular", "Endorsed" };
         private static readonly string[] SortKeys = { "updated", "new", "downloads", "endorsed" };
 
         /// <summary>The site's address (from the config), ending in "/". Falls back to http:// if https:// can't be reached.</summary>
@@ -144,20 +143,6 @@ namespace NomadModManager
                     yield break;
                 }
             }
-        }
-
-        public static IEnumerator Search(string text, int sort, string category, int page, Action<List<SiteMod>, int, Dictionary<string, int>, string> done)
-        {
-            var q = "do=mods&per=48&page=" + page + "&sort=" + SortKeys[Mathf.Clamp(sort, 0, SortKeys.Length - 1)];
-            if (!string.IsNullOrEmpty(text?.Trim())) q += "&q=" + Uri.EscapeDataString(text.Trim());
-            if (!string.IsNullOrEmpty(category)) q += "&cat=" + Uri.EscapeDataString(category);
-            JObject json = null; string err = null;
-            yield return GetJson(q, j => json = j, e => err = e);
-            if (err != null) { done(null, 0, null, err); yield break; }
-            var list = (json["mods"] as JArray ?? new JArray()).Select(SiteMod.Parse).Where(m => m.Id > 0 && m.VersionId > 0).ToList();
-            var counts = new Dictionary<string, int>();
-            foreach (var c in json["categories"] as JArray ?? new JArray()) counts[(string)c["name"] ?? ""] = (int?)c["count"] ?? 0;
-            done(list, (int?)json["total"] ?? list.Count, counts, null);
         }
 
         public static IEnumerator Details(int id, Action<SiteDetails, string> done)

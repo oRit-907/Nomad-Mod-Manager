@@ -347,120 +347,49 @@ namespace NomadModManager
         public const string SavedProfile = "My mods (before matching a host)";
 
         private static bool HasProfile => Profiles.Load().Any(p => p.Name == SavedProfile);
-        /// <summary>There's something to go back to: the saved setup, or your own versions of mods matching replaced.</summary>
-        public static bool HasSaved => HasProfile || Load().Site.Count + Load().Nexus.Count > 0;
-
-        /// <summary>A mod to get on an exact version: from the website (mod + file) or from Nexus (mod + version).</summary>
-        internal sealed class Want
-        {
-            public int SiteId, SiteVersionId, NexusId;
-            public string Version = "", Name = "";
-        }
-
-        /// <summary>
-        /// What matching changed, kept on disk so "Back to my mods" can put your own versions back (even after a restart):
-        /// your website files and Nexus versions from before, and the website mods held on the host's version (their
-        /// subscriptions don't update them while you're matched).
-        /// </summary>
-        private sealed class State
-        {
-            public Dictionary<int, int> Site = new Dictionary<int, int>();          // website mod -> your file before
-            public Dictionary<int, string> Nexus = new Dictionary<int, string>();   // Nexus mod -> your version before
-            public Dictionary<int, string> Names = new Dictionary<int, string>();   // for messages
-            public List<int> Pinned = new List<int>();                             // website mods held on the host's version
-        }
-
-        private static string StatePath => System.IO.Path.Combine(Pending.Dir(BepInEx.Paths.GameRootPath), "match-host.json");
-        private static State _state;
-
-        private static State Load()
-        {
-            if (_state != null) return _state;
-            try { if (System.IO.File.Exists(StatePath)) _state = Newtonsoft.Json.JsonConvert.DeserializeObject<State>(System.IO.File.ReadAllText(StatePath)); } catch { }
-            return _state ?? (_state = new State());
-        }
-
-        private static void Save()
-        {
-            try
-            {
-                var st = Load();
-                if (st.Site.Count == 0 && st.Nexus.Count == 0 && st.Pinned.Count == 0) { if (System.IO.File.Exists(StatePath)) System.IO.File.Delete(StatePath); return; }
-                System.IO.File.WriteAllText(StatePath, Newtonsoft.Json.JsonConvert.SerializeObject(st, Newtonsoft.Json.Formatting.Indented));
-            }
-            catch (Exception e) { ModManagerPlugin.Log?.LogWarning("Couldn't save the match-host state: " + e.Message); }
-        }
-
-        /// <summary>A website mod held on the host's version: subscriptions leave it alone until "Back to my mods".</summary>
-        public static bool IsPinned(int siteId) => siteId > 0 && Load().Pinned.Contains(siteId);
+        /// <summary>There's a saved on/off setup to go back to.</summary>
+        public static bool HasSaved => HasProfile;
 
         private static bool SameVersion(string a, string b) =>
             string.Equals((a ?? "").TrimStart('v', 'V'), (b ?? "").TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase) || ModVersion.TryCompare(a, b) == 0;
 
         /// <summary>
-        /// Gets your multiplayer mods in line with the host's, on the host's exact versions: switches on ones you have
-        /// but had off, switches off ones the host doesn't have, and gets the rest (website mods straight from the site,
-        /// Nexus mods through the Downloader). Your own setup and versions are saved for "Back to my mods".
+        /// 2.0.0: the Mods menu is a manager, not an installer. Matching a host switches on the ones you have but had off
+        /// and switches off yours the host doesn't have (only mods that change multiplayer). Mods you don't have, or have
+        /// on another version, are listed in <paramref name="toGet"/> for you to get yourself. Your on/off setup is saved
+        /// first for "Back to my mods".
         /// </summary>
-        public static string Run(ModCatalog cat, List<SharedMod> hostMods, Action<List<Want>> getSite, Action<List<Want>, string> getNexus, out List<string> notFound)
+        public static string Run(ModCatalog cat, List<SharedMod> hostMods, out List<string> toGet)
         {
-            notFound = new List<string>();
+            toGet = new List<string>();
             if (!HasProfile) Profiles.Capture(SavedProfile, cat);
-            var st = Load();
             int on = 0, off = 0;
-            var site = new List<Want>(); var nexus = new List<Want>();
-
             foreach (var h in hostMods)
             {
                 var m = Find(cat, h);
-                if (m != null)
-                {
-                    if (!Profiles.IsOn(m)) { cat.Enable(m); on++; }
-                    if (h.Version.Length == 0 || SameVersion(h.Version, m.Version)) continue;
-                    // Remember your version once (the first match), so going back restores what you really had.
-                    if (m.SiteId > 0 && m.SiteVersionId > 0) { if (!st.Site.ContainsKey(m.SiteId)) st.Site[m.SiteId] = m.SiteVersionId; st.Names[m.SiteId] = m.Name; }
-                    else if (m.NexusId > 0 && !st.Nexus.ContainsKey(m.NexusId)) st.Nexus[m.NexusId] = m.Version.TrimStart('v', 'V');
-                }
-                if (h.SiteId > 0 && h.SiteVersionId > 0)
-                {
-                    site.Add(new Want { SiteId = h.SiteId, SiteVersionId = h.SiteVersionId, Version = h.Version, Name = h.Name });
-                    if (!st.Pinned.Contains(h.SiteId)) st.Pinned.Add(h.SiteId);
-                }
-                else if (h.Id > 0) nexus.Add(new Want { NexusId = h.Id, Version = h.Version, Name = h.Name });
-                else if (m == null) notFound.Add(h.Name);
+                var v = h.Version.Length > 0 ? " v" + h.Version.TrimStart('v', 'V') : "";
+                if (m == null) { toGet.Add(h.Name + v); continue; }
+                if (!Profiles.IsOn(m)) { cat.Enable(m); on++; }
+                if (h.Version.Length > 0 && !SameVersion(h.Version, m.Version)) toGet.Add(h.Name + v + " (you have v" + m.Version.TrimStart('v', 'V') + ")");
             }
-            // Yours the host doesn't have: switch off (only mods that change multiplayer).
             foreach (var m in cat.Mods.Where(m => !m.IsSelf && !m.IsLoader && Profiles.IsOn(m) && m.State != ModState.Library && NetCheck.AffectsCached(m)).ToList())
                 if (!hostMods.Any(h => Same(m, h))) { cat.Disable(m); off++; }
-            Save();
-
-            if (site.Count > 0) getSite(site);
-            if (nexus.Count > 0) getNexus(nexus, $"{nexus.Count} mod(s) to match the host");
             var parts = new List<string>();
             if (on > 0) parts.Add($"switched on {on}");
             if (off > 0) parts.Add($"switched off {off}");
-            if (site.Count > 0) parts.Add($"getting {site.Count} from the website on the host's versions");
-            if (nexus.Count > 0) parts.Add($"opening {nexus.Count} from Nexus Mods on the host's versions");
-            return parts.Count == 0 ? "Your multiplayer mods already match the host's." : "Matching the host: " + string.Join(", ", parts.ToArray()) + ".";
+            if (parts.Count == 0) return toGet.Count == 0 ? "Your multiplayer mods already match the host's." : "Nothing to switch.";
+            return "Matching the host: " + string.Join(", ", parts.ToArray()) + ".";
         }
 
-        /// <summary>Your own mods again: the saved on/off setup, and your own versions of anything matching replaced.</summary>
-        public static string Back(ModCatalog cat, Action<List<Want>> getSite, Action<List<Want>, string> getNexus)
+        /// <summary>Your own mods again: the on/off setup saved before matching.</summary>
+        public static string Back(ModCatalog cat)
         {
-            var st = Load();
             var p = Profiles.Load().FirstOrDefault(x => x.Name == SavedProfile);
-            if (p == null && st.Site.Count == 0 && st.Nexus.Count == 0) { st.Pinned.Clear(); Save(); return "There's no saved setup to go back to."; }
-            var changed = 0; var missing = new List<ProfileMod>();
-            if (p != null) { (changed, missing) = Profiles.Apply(p, cat); Profiles.Delete(SavedProfile); }
-            var site = st.Site.Select(kv => new Want { SiteId = kv.Key, SiteVersionId = kv.Value, Name = st.Names.TryGetValue(kv.Key, out var n) ? n : "mod #" + kv.Key }).ToList();
-            var nexus = st.Nexus.Select(kv => new Want { NexusId = kv.Key, Version = kv.Value, Name = "mod #" + kv.Key }).ToList();
-            st.Site.Clear(); st.Nexus.Clear(); st.Pinned.Clear(); st.Names.Clear();
-            Save();
-            if (site.Count > 0) getSite(site);
-            if (nexus.Count > 0) getNexus(nexus, $"your own version of {nexus.Count} mod(s)");
-            var msg = changed == 0 && site.Count + nexus.Count == 0 ? "You're already on your own mods." : $"Back to your own mods ({changed} change(s))";
-            if (site.Count + nexus.Count > 0) msg += $", putting back your own version of {site.Count + nexus.Count} mod(s)";
-            return msg + "." + (missing.Count > 0 ? $" {missing.Count} aren't installed any more." : "");
+            if (p == null) return "There's no saved setup to go back to.";
+            var (changed, missing) = Profiles.Apply(p, cat);
+            Profiles.Delete(SavedProfile);
+            var msg = changed == 0 ? "You're already on your own mods." : $"Back to your own mods ({changed} change(s)).";
+            return msg + (missing.Count > 0 ? $" {missing.Count} aren't installed any more." : "");
         }
 
         private static ModEntry Find(ModCatalog cat, SharedMod h) => cat.Mods.FirstOrDefault(m => !m.IsSelf && Same(m, h));

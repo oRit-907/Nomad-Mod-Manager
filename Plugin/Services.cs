@@ -188,54 +188,13 @@ namespace NomadModManager
         private static bool _canQueue;
         private static float _canQueueUntil;
 
-        /// <summary>Opens the mod in the downloader (starting it if needed). Returns false if the downloader isn't installed.</summary>
-        public static bool Install(int modId) => Run("--game-install " + modId, $"install mod {modId}");
-
-        /// <summary>A specific file (version) of a mod. Needs <see cref="CanQueue"/>.</summary>
-        public static bool InstallFile(int modId, int fileId) => Run($"--game-install {modId}:{fileId}", $"install file {fileId} of mod {modId}");
-
-        /// <summary>Several mods one after the other (Update all, a profile's missing mods). Needs <see cref="CanQueue"/>.</summary>
-        public static bool InstallMany(IEnumerable<int> modIds)
-        {
-            var ids = modIds.Where(i => i > 0).Distinct().ToList();
-            if (ids.Count == 0) return true;
-            if (ids.Count == 1) return Install(ids[0]);
-            return Run("--game-install " + string.Join(",", ids.Select(i => i.ToString()).ToArray()), $"install {ids.Count} mods");
-        }
-
-        /// <summary>Downloader 2.13.0+: a mod on an exact version ("51@1.2.3"), matched to the Nexus file with that version.</summary>
-        public static readonly Version VersionPickVersion = new Version(2, 13, 0);
-        public static bool CanPickVersion => ExePath is string e && VersionOf(e) is Version v && v >= VersionPickVersion;
-
-        /// <summary>Mods on exact versions, one after the other. Needs <see cref="CanPickVersion"/>.</summary>
-        public static bool InstallVersions(IEnumerable<(int ModId, string Version)> mods)
-        {
-            var parts = mods.Where(m => m.ModId > 0).GroupBy(m => m.ModId).Select(g => g.First())
-                .Select(m => m.ModId + (string.IsNullOrEmpty(m.Version) ? "" : "@" + new string(m.Version.Where(c => char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_' || c == '+').ToArray()))).ToList();
-            if (parts.Count == 0) return true;
-            return Run("--game-install " + string.Join(",", parts.ToArray()), $"install {parts.Count} mod(s) on exact versions");
-        }
-
         /// <summary>Opens the downloader on Check BepInEx (older versions just open).</summary>
         public static bool ShowCheck() => CanQueue ? Run("--game-check", "open Check BepInEx") : Show();
-
-        /// <summary>Downloader 2.7.2+: opens a mod's page logged in, with Endorse highlighted.</summary>
-        public static readonly Version EndorseVersion = new Version(2, 7, 2);
-        public static bool CanEndorse => ExePath is string e && VersionOf(e) is Version v && v >= EndorseVersion && v < CheckOnlyVersion;
-        public static bool Endorse(int modId) => Run($"--game-endorse {modId}", $"endorse mod {modId}");
-
-        /// <summary>
-        /// 3.0.0 on, the app is Check BepInEx: it checks and repairs BepInEx and installs this menu, but doesn't install
-        /// mods or endorse any more (this menu does that itself). Older Nomad Mod Downloader versions still do.
-        /// </summary>
-        public static readonly Version CheckOnlyVersion = new Version(3, 0, 0);
-        public static bool InstallsMods => ExePath is string e && (VersionOf(e) is not Version v || v < CheckOnlyVersion);
 
         private static bool Run(string args, string what)
         {
             var exe = ExePath;
             if (exe == null) return false;
-            if ((args.StartsWith("--game-install") || args.StartsWith("--game-endorse")) && !InstallsMods) return false;
             try
             {
                 Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });

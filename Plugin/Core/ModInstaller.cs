@@ -575,17 +575,6 @@ namespace NomadModManager
             return staged;
         }
 
-        /// <summary>Installs a file the player downloaded from Nexus (a .zip, .7z, .rar or .dll). Returns true if some files wait for a restart.</summary>
-        public static bool InstallNexusFile(string path, int modId, int fileId, string modName, string author, string version, string fileName)
-        {
-            var plan = Analyze(path, modName, fileName);
-            Install(plan, new InstalledMod
-            {
-                Id = modId + ":" + fileId, ModId = modId, FileId = fileId, Name = modName, Author = author, Version = version, FileName = fileName ?? "",
-            }, out var staged);
-            return staged;
-        }
-
         // ------------------------------------------------------------------ Uninstall
 
         /// <summary>

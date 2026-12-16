@@ -14,8 +14,8 @@ using UnityEngine.Networking;
 namespace NomadModManager
 {
     /// <summary>
-    /// Website mods: downloads a file from nomaddrivemods.online, checks it against the site's SHA-256 and installs it
-    /// with <see cref="ModInstaller"/> (as Nomad Mod Downloader does), and keeps the account's subscriptions installed.
+    /// 2.0.0: only the Mods menu's own update (website edition). Downloads its file from nomaddrivemods.online, checks it
+    /// against the site's SHA-256 and puts it in place with <see cref="ModInstaller"/>. The menu doesn't install other mods.
     /// </summary>
     internal static class SiteInstaller
     {
@@ -92,103 +92,6 @@ namespace NomadModManager
                 done(ok, result);
             }
             finally { Busy = 0; Status = ""; }
-        }
-
-        // ------------------------------------------------------------------
-        // Subscriptions: mods the player subscribed to on the website install, update and uninstall by themselves.
-
-        public static bool Syncing;
-        private static float _lastSync = -999f;
-
-        /// <summary>
-        /// Brings the game in line with the account's subscriptions: installs subscribed mods that are missing, updates
-        /// them when the site has a newer file, and removes mods installed for a subscription the player ended.
-        /// report(text, good) tells the player what happened; changed() runs when files changed.
-        /// </summary>
-        public static IEnumerator SyncSubscriptions(Action<string, bool> report, Action changed, bool force = false)
-        {
-            if (Edition.Nexus || Syncing || !SiteAccount.Has || Busy != 0) yield break;
-            if (!force && Time.realtimeSinceStartup - _lastSync < 120f) yield break; // at most every 2 minutes
-            Syncing = true; _lastSync = Time.realtimeSinceStartup;
-            try
-            {
-                JObject j = null; long code = 0;
-                yield return SiteAccount.Post("account.subscriptions", new Dictionary<string, string> { ["bep"] = Bep.Major.ToString() }, (x, c) => { j = x; code = c; });
-                if (j == null || code != 200 || !(j["mods"] is JArray arr)) yield break;
-                var subs = arr.Select(t => (Id: (int?)t["id"] ?? 0, VersionId: (int?)t["versionId"] ?? 0, Name: (string)t["name"] ?? "", Version: (string)t["version"] ?? "")).Where(t => t.Id > 0).ToList();
-                var wanted = new HashSet<int>(subs.Select(s => s.Id));
-                int added = 0, updated = 0, removed = 0;
-
-                foreach (var s in subs)
-                {
-                    if (s.VersionId <= 0) continue;
-                    if (ModEntry.IsLoaderName(s.Name)) continue;   // BepInEx: already there (Check BepInEx looks after it)
-                    if (MatchHost.IsPinned(s.Id)) continue;   // held on a host's version until "Back to my mods"
-                    var have = Manifest.Site().FirstOrDefault(m => m.SiteId == s.Id);
-                    if (have != null && have.SiteVersionId == s.VersionId)
-                    {
-                        if (!have.Sub) { have.Sub = true; Manifest.Put(have); } // now kept by the subscription
-                        continue;
-                    }
-                    // Never swap a newer copy for an older one: when the mod's own DLL (say a test build) is newer than the
-                    // website's version, keep it and say so once.
-                    if (have != null && s.Version.Length > 0)
-                    {
-                        var mine = InstalledDllVersion(have);
-                        if (mine.Length > 0 && ModVersion.IsNewer(mine, s.Version))
-                        {
-                            if (_keptNewer.Add(s.Id + "|" + s.VersionId))
-                                ModManagerPlugin.Log.LogMessage($"Subscription {s.Name}: kept your installed {mine}, it's newer than the website's {s.Version}.");
-                            continue;
-                        }
-                        // The same version number (a file uploaded again): nothing to update.
-                        if (ModVersion.Same(mine.Length > 0 ? mine : have.Version, s.Version)) continue;
-                    }
-                    var ok = false; string msg = null;
-                    yield return Install(s.Id, s.VersionId, (o, m) => { ok = o; msg = m; }, sub: true);
-                    if (ok) { if (have == null) added++; else updated++; }
-                    else if (msg != null) ModManagerPlugin.Log.LogWarning("Subscription " + s.Name + ": " + msg);
-                }
-
-                foreach (var gone in Manifest.Site().Where(m => m.Sub && !wanted.Contains(m.SiteId)).ToList())
-                {
-                    ModInstaller.Uninstall(gone);
-                    Activity.Add($"Removed {gone.Name} (unsubscribed on {SiteApi.HostName})");
-                    removed++;
-                }
-
-                if (added + updated + removed > 0)
-                {
-                    changed?.Invoke();
-                    report?.Invoke($"Subscriptions synced: {added} installed, {updated} updated, {removed} removed. Restart the game if a mod asks for it.", true);
-                }
-            }
-            finally { Syncing = false; }
-        }
-
-        private static readonly HashSet<string> _keptNewer = new HashSet<string>();
-
-        /// <summary>The version of the plugin a website install's DLLs hold (the running one, else read from the file).</summary>
-        private static string InstalledDllVersion(InstalledMod mod)
-        {
-            try
-            {
-                var root = Paths.GameRootPath;
-                var best = "";
-                foreach (var rel in mod.Files.Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
-                {
-                    var full = Path.GetFullPath(ModInstaller.SafeJoin(root, rel));
-                    foreach (var info in Bep.Plugins.Values)
-                    {
-                        if (info?.Location == null) continue;
-                        if (!Path.GetFullPath(info.Location).Equals(full, StringComparison.OrdinalIgnoreCase)) continue;
-                        var v = info.Metadata.Version.ToString();
-                        if (best.Length == 0 || ModVersion.IsNewer(v, best)) best = v;
-                    }
-                }
-                return best;
-            }
-            catch { return ""; }
         }
     }
 }
